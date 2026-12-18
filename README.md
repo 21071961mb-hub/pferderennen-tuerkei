@@ -12,14 +12,14 @@ So kommen neue Rennen auf die Seite:
 
 1. **Vor dem Renntag:** tjk.org → *Günlük Yarış Programı* → Hipodrom → **CSV** herunterladen.
 2. **Nach dem Renntag:** *Günlük Yarış Sonuçları* → **PDF** herunterladen.
-3. Am PC `hochladen.ps1` starten (Rechtsklick → *Mit PowerShell ausführen*). Das Skript holt die TJK-Dateien aus dem Download-Ordner, liest sie ein, prüft sie, verschlüsselt die Seite mit dem Zugangscode und lädt nur `online/` hoch. Beim ersten Mal fragt es nach dem Zugangscode und merkt ihn sich in `zugangscode.txt` (wird nicht hochgeladen).
+3. Am PC doppelt auf `hochladen.cmd` klicken (startet `hochladen.ps1`; der Rechtsklick *Mit PowerShell ausführen* wird von Windows oft blockiert). Das Skript holt die TJK-Dateien aus dem Download-Ordner, liest sie ein, prüft sie, verschlüsselt die Seite mit dem Zugangscode und lädt nur `online/` hoch. Beim ersten Mal fragt es nach dem Zugangscode und merkt ihn sich in `zugangscode.txt` (wird nicht hochgeladen).
 4. Die Aufgabe **Türkei-Seite veröffentlichen** (`.github/workflows/tuerkei.yml`) stellt die Seite online.
 
 Einmalig bei GitHub: Settings → Pages → Source: **GitHub Actions**.
 
 **Bedienungsanleitung** für Freunde (Deutsch, Türkisch, Englisch): `seite/anleitung.html`, online unter `…/anleitung.html` und im Tab *Anleitung* verlinkt. Die Bilder darin zeigen nur erfundene Namen, keine TJK-Daten.
 
-Ohne Code auf dem PC ansehen: nach `hochladen.ps1` die Datei `_site/index.html` öffnen.
+Ohne Code auf dem PC ansehen: nach `hochladen.cmd` die Datei `_site/index.html` öffnen.
 
 ### Was die Prognose rechnet
 

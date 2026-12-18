@@ -55,7 +55,7 @@ de: `
 <p>TJK verbietet automatische Abrufe von tjk.org. Deshalb kommen die Daten aus Dateien, die du selbst herunterlädst:</p>
 <ol><li><b>Morgens vor dem Renntag:</b> tjk.org → <i>Günlük Yarış Programı</i> → Stadt wählen → <b>CSV</b> herunterladen. Für jede Stadt des Tages.</li>
 <li><b>Nach den Rennen:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> herunterladen.</li>
-<li>Am PC <code>hochladen.ps1</code> starten (Rechtsklick → „Mit PowerShell ausführen“). Es holt die Dateien aus dem Download-Ordner, liest sie ein, verschlüsselt die Seite und lädt sie hoch.</li>
+<li>Am PC doppelt auf <code>hochladen.cmd</code> klicken. Es holt die Dateien aus dem Download-Ordner, liest sie ein, verschlüsselt die Seite und lädt sie hoch.</li>
 <li>Nach 1–2 Minuten ist die neue Seite online. Die TJK-Dateien bleiben auf deinem PC.</li></ol>
 <p><b>Deutschland (einmalig einrichten):</b> Bei GitHub im Repository → Settings → Secrets and variables → Actions → „New repository secret“, Name <code>SEITEN_CODE</code>, Wert = derselbe Zugangscode wie in <code>zugangscode.txt</code>. Danach holt GitHub die deutschen Rennen alle 3 Stunden selbst. Wenn du den Zugangscode änderst, auch dieses Secret ändern.</p>
 
@@ -118,7 +118,7 @@ tr: `
 <p>TJK, tjk.org'dan otomatik veri çekmeyi yasaklıyor. Bu yüzden veriler senin indirdiğin dosyalardan gelir:</p>
 <ol><li><b>Sabah, yarıştan önce:</b> tjk.org → <i>Günlük Yarış Programı</i> → şehir seç → <b>CSV</b> indir. O günkü her şehir için.</li>
 <li><b>Koşulardan sonra:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> indir.</li>
-<li>Bilgisayarda <code>hochladen.ps1</code> dosyasını başlat (sağ tık → „PowerShell ile çalıştır“). Dosyaları İndirilenler klasöründen alır, okur, sayfayı şifreler ve yükler.</li>
+<li>Bilgisayarda <code>hochladen.cmd</code> dosyasına çift tıkla. Dosyaları İndirilenler klasöründen alır, okur, sayfayı şifreler ve yükler.</li>
 <li>1–2 dakika sonra yeni sayfa yayında. TJK dosyaları senin bilgisayarında kalır.</li></ol>
 <p><b>Almanya (bir kez kurulur):</b> GitHub'da depoda → Settings → Secrets and variables → Actions → „New repository secret“, ad <code>SEITEN_CODE</code>, değer = <code>zugangscode.txt</code> içindeki erişim koduyla aynı. Sonra GitHub Alman yarışlarını her 3 saatte bir kendisi çeker. Erişim kodunu değiştirirsen bu secret'ı da değiştir.</p>
 
@@ -181,7 +181,7 @@ en: `
 <p>TJK forbids automatic downloads from tjk.org. So the data comes from files you download yourself:</p>
 <ol><li><b>In the morning before racing:</b> tjk.org → <i>Günlük Yarış Programı</i> → choose city → download <b>CSV</b>. For every city racing that day.</li>
 <li><b>After the races:</b> <i>Günlük Yarış Sonuçları</i> → download <b>PDF</b>.</li>
-<li>On the PC run <code>hochladen.ps1</code> (right-click → “Run with PowerShell”). It takes the files from the Downloads folder, reads them, encrypts the page and uploads it.</li>
+<li>On the PC double-click <code>hochladen.cmd</code>. It takes the files from the Downloads folder, reads them, encrypts the page and uploads it.</li>
 <li>After 1–2 minutes the new page is online. The TJK files stay on your PC.</li></ol>
 <p><b>Germany (set up once):</b> on GitHub in the repository → Settings → Secrets and variables → Actions → “New repository secret”, name <code>SEITEN_CODE</code>, value = the same access code as in <code>zugangscode.txt</code>. After that GitHub fetches the German races itself every 3 hours. If you change the access code, change this secret too.</p>
 

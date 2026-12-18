@@ -1,4 +1,4 @@
-# Türkei-Seite aktualisieren: TJK-Dateien einlesen, Seite verschlüsselt bauen, zu GitHub hochladen.
+﻿# Türkei-Seite aktualisieren: TJK-Dateien einlesen, Seite verschlüsselt bauen, zu GitHub hochladen.
 # Start: Rechtsklick auf diese Datei -> "Mit PowerShell ausführen".
 #
 # Was passiert:
