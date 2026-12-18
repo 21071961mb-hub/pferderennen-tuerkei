@@ -1,6 +1,53 @@
-/* Pferderennen-Statistik Türkei – alles wird im Browser aus window.DATEN berechnet. */
+/* Pferderennen-Statistik Türkei – alles wird im Browser aus window.DATEN berechnet.
+   Türkei kommt aus zwei Quellen: TJK-Dateien (window.DATEN, von Hand) und yenibeygir.com (automatisch alle 3 Stunden,
+   window.TR_AKTUELL bzw. inhalt/tr.bin). Beim Start werden beide zusammengeführt; TJK hat Vorrang. */
 (function () {
   "use strict";
+  function entschl(b, code) {
+    if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) return Promise.reject(new Error("format"));
+    var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (k) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    }).then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct); }).then(function (plain) {
+      return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    });
+  }
+  function zugangscode() { try { return sessionStorage.getItem("pr-z") || localStorage.getItem("pr-zugang"); } catch (e) { return null; } }
+
+  // yenibeygir-Rennen in window.DATEN einfügen. Gleiches Rennen = gleiche Bahn + Datum + Nr (oder gleiche id).
+  // Gibt es das Rennen schon aus den TJK-Dateien, bleibt es; fehlen dort die Ergebnisse, werden sie ergänzt.
+  function trMischen(T) {
+    var D0 = window.DATEN;
+    if (!T || !T.rennen || !T.rennen.length || !D0) return;
+    var da = {};
+    D0.rennen.forEach(function (r) { if (!r.yb) { da[r.id] = r; da[r.b + "|" + r.d + "|" + r.nr] = r; } });
+    D0.rennen = D0.rennen.filter(function (r) { return !r.yb; });
+    T.rennen.forEach(function (r) {
+      var tjk = da[r.id] || da[r.b + "|" + r.d + "|" + r.nr];
+      if (!tjk) { r.yb = 1; D0.rennen.push(r); return; }
+      if (!tjk.erg && r.erg) {
+        var ip = {}; r.p.forEach(function (p) { ip[p.id] = p; });
+        tjk.p.forEach(function (p) { var q = ip[p.id]; if (!q) return; ["pl", "st", "ab", "zs", "gy"].forEach(function (k) { if (q[k] != null && p[k] == null) p[k] = q[k]; }); });
+        tjk.erg = tjk.p.some(function (p) { return p.pl != null; }) ? 1 : 0;
+      }
+    });
+    D0.rennen.sort(function (a, b) { return (a.d + a.b + (a.z || "")).localeCompare(b.d + b.b + (b.z || "")); });
+    D0.namen = D0.namen || {};
+    Object.keys(T.namen || {}).forEach(function (k) { if (!D0.namen[k]) D0.namen[k] = T.namen[k]; });
+    D0.trStand = T.stand;
+  }
+  // Startwert aus der Seite (lokaler Stand), online neuer Stand aus inhalt/tr.bin
+  function trLaden(fertig) {
+    var T = window.TR_AKTUELL || null, code = zugangscode();
+    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { trMischen(T); fertig(); return; }
+    fetch("inhalt/tr.bin?t=" + Date.now(), { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return r.arrayBuffer(); })
+      .then(function (x) { return entschl(new Uint8Array(x), code); })
+      .then(function (t) { var d = JSON.parse(t); if (!T || d.stand >= T.stand) T = d; })
+      .catch(function () {}).then(function () { trMischen(T); fertig(); });
+  }
+
+  function haupt() {
   var D = window.DATEN, R = D.rennen, NAMEN = D.namen || {};
   var $ = function (id) { return document.getElementById(id); };
   var BAHNEN = [["istanbul", "İstanbul (Veliefendi)"], ["ankara", "Ankara"], ["izmir", "İzmir"], ["adana", "Adana"],
@@ -238,7 +285,7 @@
   function zeigeRenntag() {
     var b = $("rStadt").value, d = $("rTag").value, np = +$("rPlaetze").value;
     var liste = R.filter(function (r) { return r.d === d && (!b || r.b === b); });
-    if (!liste.length) { $("rListe").innerHTML = '<div class="card">Für diese Auswahl gibt es noch keine Rennen. Lade das Tagesprogramm (CSV) bei TJK herunter und starte <code>hochladen.ps1</code> (siehe Anleitung).</div>'; return; }
+    if (!liste.length) { $("rListe").innerHTML = '<div class="card">Für diese Auswahl gibt es noch keine Rennen. Türkische Rennen kommen automatisch alle 3 Stunden.</div>'; return; }
     var html = "", letzteBahn = null;
     liste.forEach(function (r) {
       if (r.b !== letzteBahn) { html += "<h2>" + esc(BAHN_NAME[r.b]) + " · " + wtag(r.d) + " " + fmtD(r.d) + "</h2>"; letzteBahn = r.b; }
@@ -250,7 +297,7 @@
       var sieger = r.p.find(function (p) { return p.pl === 1; });
       html += '<div class="race"><div class="rh"><b>' + (r.nr || "") + ". Koşu · " + esc(r.z) + "</b><span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
         "</span><span>" + e.n + " Starter</span>" + (r.preis ? "<span>1. Preis " + r.preis.toLocaleString("de-DE") + " TL</span>" : "") +
-        '<span class="muted small">' + (r.prog ? "mit TJK-Programm" : "nur Ergebnisdaten") + (e.marktArt ? " · Markt: " + e.marktArt : "") + "</span></div>" +
+        '<span class="muted small">' + (r.yb ? "Quelle: yenibeygir.com" : r.prog ? "mit TJK-Programm" : "nur Ergebnisdaten") + (e.marktArt ? " · Markt: " + e.marktArt : "") + "</span></div>" +
         '<div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (sieger ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return '<b class="nr">' + p.nr + "</b>"; }).join("") : "") + "</div>" +
         '<div class="tablewrap">' + tabelle([["Rang"], ["Nr"], ["Pferd", "l"], ["Box"], ["Kg"], ["HP"], ["Jockey", "l"], ["Trainer", "l"], ["Form", "l"], ["Markt"], ["Matrix"], ["Kl."], ["Sieg %"]].concat(kopfP).concat([["Ø Platz"]]).concat(r.erg ? [["Ist"], ["Ganyan"]] : []),
           zeilen.map(function (x) {
@@ -487,15 +534,6 @@
     Object.keys(DLAEUFE).forEach(function (k) { DLAEUFE[k].sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
   }
   function dQuote(l) { var s = l.filter(function (x) { return x.pl === 1; }).length; return (s + DBASIS * 8) / (l.length + 8); }
-  function entschl(b, code) {
-    if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) return Promise.reject(new Error("format"));
-    var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
-    return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (k) {
-      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    }).then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct); }).then(function (plain) {
-      return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
-    });
-  }
   function deLaden(fertig) {
     if (location.protocol === "file:" || !window.fetch) { deIndex(); fertig(); return; }
     var code = null; try { code = sessionStorage.getItem("pr-z") || localStorage.getItem("pr-zugang"); } catch (e) {}
@@ -573,9 +611,9 @@
     opt($("aStadt"), [["", "Alle Städte"]].concat(Object.keys(cnt).sort().map(function (k) { return [k, namen[k] + " (" + cnt[k] + ")"]; })), cnt[alt] ? alt : "");
     var liste = aktuellListe(), html = "";
     $("aInfo").innerHTML = "<span>" + (DE ? "Deutschland: Stand " + esc(DE.stand) + " (deutscher-galopp.de, automatisch alle 3 Stunden)" : "Deutschland: noch keine Daten geladen") +
-      "</span><br><span>Türkei: Stand " + esc(D.stand) + " (TJK-Dateien, mit hochladen.ps1)</span>";
+      "</span><br><span>" + (D.trStand ? "Türkei: Stand " + esc(D.trStand) + " (yenibeygir.com, automatisch alle 3 Stunden)</span><br><span>" : "") + "Türkei: Stand " + esc(D.stand) + " (TJK-Dateien, mit hochladen.ps1)</span>";
     if (!liste.length) {
-      html = '<div class="card"><p>Für diese Auswahl gibt es keine Rennen.</p>' + (land !== "de" ? "<p>Türkei: Tagesprogramm (CSV) bei TJK herunterladen und hochladen.ps1 starten.</p>" : "") +
+      html = '<div class="card"><p>Für diese Auswahl gibt es keine Rennen.</p>' + (land !== "de" ? "<p>Türkei: Die Daten kommen automatisch, sobald das Programm veröffentlicht ist.</p>" : "") +
         (land !== "tr" ? "<p>Deutschland: Die Daten kommen automatisch, sobald Starterlisten veröffentlicht sind.</p>" : "") + "</div>";
     }
     var letzte = null;
@@ -652,14 +690,16 @@
   }
   function allesNeu() { zeigeRenntag(); if (init.kupon) zeigeKupon(); if (aktiv === "rueck") rueckZeigen(); if (init.aktuell) aktuellZeigen(); }
   document.querySelectorAll("#nav button").forEach(function (b) { b.onclick = function () { zeigeTab(b.dataset.t); }; });
-  var tageAlle = tageFuer(""), mitProg = R.filter(function (r) { return r.prog; }).length;
+  var tageAlle = tageFuer(""), mitProg = R.filter(function (r) { return r.prog && !r.yb; }).length, nYb = R.filter(function (r) { return r.yb; }).length;
   $("stand").textContent = ({
-    de: "Stand " + D.stand + " · " + R.length + " Rennen an " + tageAlle.length + " Renntagen · " + mitProg + " mit TJK-Programm · Quelle: TJK-Dateien (von Hand)",
-    tr: "Güncelleme " + D.stand + " · " + tageAlle.length + " yarış gününde " + R.length + " koşu · " + mitProg + " koşu TJK programlı · Kaynak: TJK dosyaları (elle indirilen)",
-    en: "Updated " + D.stand + " · " + R.length + " races on " + tageAlle.length + " race days · " + mitProg + " with TJK programme · Source: TJK files (downloaded by hand)"
+    de: "Stand " + (D.trStand || D.stand) + " · " + R.length + " Rennen an " + tageAlle.length + " Renntagen · " + mitProg + " mit TJK-Programm · " + nYb + " automatisch von yenibeygir.com",
+    tr: "Güncelleme " + (D.trStand || D.stand) + " · " + tageAlle.length + " yarış gününde " + R.length + " koşu · " + mitProg + " koşu TJK programlı · " + nYb + " koşu otomatik (yenibeygir.com)",
+    en: "Updated " + (D.trStand || D.stand) + " · " + R.length + " races on " + tageAlle.length + " race days · " + mitProg + " with TJK programme · " + nYb + " automatically from yenibeygir.com"
   })[window.SPRACHE || "de"];
   renntageInit();
   zeigeRenntag();
   var h = (location.hash || "").slice(1);
   if (h && document.getElementById("t-" + h)) zeigeTab(h);
+  }
+  trLaden(haupt);
 })();

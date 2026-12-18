@@ -120,6 +120,9 @@ def main() -> int:
     # Deutschland (aktuelle Rennen): letzter lokaler Stand als Startwert; online lädt die Seite inhalt/de.bin nach
     de_pfad = ROOT / "daten" / "DE" / "aktuell.json"
     de_js = "window.DE_AKTUELL=" + (de_pfad.read_text(encoding="utf-8").strip() if de_pfad.exists() else "null") + ";"
+    # Türkei automatisch (yenibeygir.com): lokaler Stand als Startwert; online lädt die Seite inhalt/tr.bin nach
+    tr_pfad = ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"
+    de_js += "\nwindow.TR_AKTUELL=" + (tr_pfad.read_text(encoding="utf-8").strip() if tr_pfad.exists() else "null") + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
              ('<script src="daten.js"></script>', daten_js), ('<script src="de.js"></script>', de_js),
@@ -128,9 +131,8 @@ def main() -> int:
         assert html.count(alt) == 1, alt
         html = html.replace(alt, "<script>\n" + neu.replace("</script", "<\\/script") + "\n</script>")
 
-    # inhalt/de.bin (Deutschland, wird von GitHub alle 3 Stunden erneuert) beim Neubau behalten
-    de_bin = ZIEL / "inhalt" / "de.bin"
-    de_alt = de_bin.read_bytes() if de_bin.exists() else None
+    # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin") if (ZIEL / "inhalt" / n).exists()}
     if ZIEL.exists():
         shutil.rmtree(ZIEL)
     ZIEL.mkdir()
@@ -142,8 +144,8 @@ def main() -> int:
         stand = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M")
         (ZIEL / "inhalt").mkdir()
         (ZIEL / "inhalt" / "seite.bin").write_bytes(verschluesseln(html, code))
-        if de_alt:
-            de_bin.write_bytes(de_alt)
+        for n, inhalt in behalten.items():
+            (ZIEL / "inhalt" / n).write_bytes(inhalt)
         huelle = (SEITE / "huelle.html").read_text(encoding="utf-8")
         huelle = (huelle.replace("%%TITEL%%", "Pferderennen-Statistik")
                   .replace("%%DATEI%%", f"inhalt/seite.bin?v={stand}").replace("%%RUNDEN%%", str(RUNDEN)))

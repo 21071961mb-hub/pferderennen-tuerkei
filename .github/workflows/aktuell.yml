@@ -1,8 +1,11 @@
-# Aktuelle Rennen Deutschland: alle 3 Stunden Starterlisten und Ergebnisse von deutscher-galopp.de holen,
-# mit dem Zugangscode verschlüsseln (online/inhalt/de.bin) und die Seite neu veröffentlichen.
+# Aktuelle Rennen: alle 3 Stunden
+#   Türkei:      Programm und Ergebnisse von yenibeygir.com      -> online/inhalt/tr.bin
+#   Deutschland: Starterlisten und Ergebnisse von deutscher-galopp.de -> online/inhalt/de.bin
+# beides mit dem Zugangscode verschlüsselt, danach wird die Seite neu veröffentlicht.
+# Ein Fehler in einem Teil stoppt den anderen nicht.
 # Braucht das Repository-Secret SEITEN_CODE (gleicher Code wie in zugangscode.txt auf dem PC).
 # Ohne Secret passiert nichts. Von tjk.org wird nichts geladen.
-name: Aktuelle Rennen Deutschland
+name: Aktuelle Rennen
 
 on:
   schedule:
@@ -36,19 +39,25 @@ jobs:
         if: steps.code.outputs.ok == '1'
         with:
           python-version: "3.12"
+      - name: Werkzeuge
+        if: steps.code.outputs.ok == '1'
+        run: pip install --quiet requests beautifulsoup4 cryptography
+      - name: Türkei holen
+        if: steps.code.outputs.ok == '1'
+        continue-on-error: true
+        run: python scripts/tr_aktuell.py --bin online/inhalt/tr.bin
       - name: Deutschland holen
         if: steps.code.outputs.ok == '1'
-        run: |
-          pip install --quiet requests beautifulsoup4 cryptography
-          python scripts/de_aktuell.py --bin online/inhalt/de.bin
+        continue-on-error: true
+        run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
       - name: Speichern
         if: steps.code.outputs.ok == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
-          git add online/inhalt/de.bin
+          git add online/inhalt/de.bin online/inhalt/tr.bin 2>/dev/null || git add online/inhalt/*.bin
           git diff --cached --quiet && exit 0
-          git commit -m "Aktuelle Rennen Deutschland"
+          git commit -m "Aktuelle Rennen Türkei und Deutschland"
           git pull --rebase && git push
       - name: Nur verschlüsselte Seite veröffentlichen
         if: steps.code.outputs.ok == '1'

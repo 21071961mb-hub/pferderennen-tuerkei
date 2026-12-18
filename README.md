@@ -6,7 +6,7 @@ Unsere gemeinsame, weltweite Pferderennen-Statistik. Erstes Land mit eigener Web
 
 Die Seite zeigt je Stadt und Renntag alle Rennen mit der **Gagnant-Matrix** (0–100, A/B/K.O.), der Siegchance und den Chancen für **Platz 1, 2, 3, 4, 5 …** jedes Pferdes. Dazu: Kupon-Helfer (6'lı Ganyan), Pferde-Steckbriefe, Ranglisten für Jockeys, Trainer und Väter, Bahn- und Startbox-Statistik und eine **Rückprüfung** an gelaufenen Rennen. Die Seite ist wie die Fußball-Seite mit einem Zugangscode geschützt.
 
-**Wichtig:** tjk.org verbietet automatische Abrufe (robots.txt, nennt Claude ausdrücklich). Deshalb lädt hier kein Programm etwas von TJK. Die Daten kommen aus den Dateien, die wir selbst bei TJK herunterladen. Weil dieses Repo **öffentlich** ist, bleiben die TJK-Dateien und die Türkei-Tabellen nur auf dem PC. Zu GitHub kommt nur die mit dem Zugangscode **verschlüsselte** Seite (Ordner `online/`).
+**Wichtig:** tjk.org verbietet automatische Abrufe (robots.txt, nennt Claude ausdrücklich). Deshalb lädt hier kein Programm etwas von TJK. Die Türkei-Rennen kommen automatisch alle 3 Stunden von yenibeygir.com (siehe „Aktuelle Rennen“); die TJK-Dateien, die wir selbst herunterladen, sind optional und ergänzen Details (AGF, Bestzeit). Weil dieses Repo **öffentlich** ist, bleiben die TJK-Dateien und die Türkei-Tabellen nur auf dem PC. Zu GitHub kommt nur die mit dem Zugangscode **verschlüsselte** Seite (Ordner `online/`).
 
 So kommen neue Rennen auf die Seite:
 
@@ -102,7 +102,8 @@ python scripts/auswertung.py
 | --- | --- | --- |
 | [Betfair BSP](https://promo.betfair.com/betfairsp/prices) | Startpreise, Sieger | kostenlos |
 | [rpscrape](https://github.com/joenano/rpscrape) | Ergebnisse, Starter, Jockeys, Trainer (GB, IE, FR …) | kostenlos |
-| TJK (tjk.org), von Hand | Türkei: Programme (CSV) und Ergebnisse (PDF) | kostenlos |
+| [yenibeygir.com](https://yenibeygir.com), automatisch alle 3 Stunden | Türkei: Programm, Ergebnisse, Form | kostenlos |
+| TJK (tjk.org), von Hand (optional) | Türkei: Programme (CSV) und Ergebnisse (PDF) | kostenlos |
 
 rpscrape liest eine fremde Webseite aus. Deshalb läuft es nur einmal am Tag, und das Repo bleibt privat. Bezahlte Quellen (z. B. The Racing API) kommen erst dazu, wenn alles läuft.
 
@@ -110,6 +111,6 @@ rpscrape liest eine fremde Webseite aus. Deshalb läuft es nur einmal am Tag, un
 
 Reiter **„Aktuelle Rennen“**: alle Rennen von heute, morgen oder den nächsten Tagen nach Stadt, mit Prognose (Reihenfolge, Siegchance, Platz 1–3) und nach dem Rennen dem Einlauf.
 
-- **Türkei:** aus den TJK-Dateien, die du mit `hochladen.ps1` einliest (kein automatischer Abruf von tjk.org).
+- **Türkei:** `scripts/tr_aktuell.py` holt alle 3 Stunden (gleicher Workflow) das Programm von heute und den nächsten 2 Tagen und die Ergebnisse der letzten Tage von yenibeygir.com (robots.txt sperrt nur Offline-Downloader; eine Seite alle 3 Sekunden, höchstens 60 Seiten je Lauf). Verschlüsselt in `online/inhalt/tr.bin`. Die Seite führt sie mit den TJK-Dateien zusammen; gibt es ein Rennen in beiden, haben die TJK-Dateien Vorrang. tjk.org wird nie automatisch abgerufen. Lokal: `python scripts/tr_aktuell.py` schreibt `daten/TR_AKTUELL/aktuell.json` (bleibt auf dem PC).
 - **Deutschland:** `scripts/de_aktuell.py` holt alle 3 Stunden über GitHub Actions (`.github/workflows/aktuell.yml`) die Starterlisten der nächsten 10 Tage und die Ergebnisse von deutscher-galopp.de (laut robots.txt erlaubt, eine Seite alle 3 Sekunden). Die Daten werden mit dem Zugangscode verschlüsselt in `online/inhalt/de.bin` gespeichert. Dafür einmalig im Repo unter *Settings → Secrets and variables → Actions* das Secret `SEITEN_CODE` anlegen (gleicher Code wie in `zugangscode.txt`).
 - Lokal testen: `python scripts/de_aktuell.py` schreibt `daten/DE/aktuell.json` (bleibt auf dem PC); `python scripts/seite_bauen.py` nimmt sie in die Vorschau `_site/` auf.
