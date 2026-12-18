@@ -140,6 +140,11 @@ def main() -> int:
     else:
         (ZIEL / "index.html").write_text(html, encoding="utf-8")
         print("Seite OHNE Zugangscode gebaut (nur zum lokalen Ansehen).")
+    # Bedienungsanleitung (DE/TR/EN) – enthält keine TJK-Daten, Bilder nur mit erfundenen Namen
+    if (SEITE / "anleitung.html").exists():
+        shutil.copy2(SEITE / "anleitung.html", ZIEL / "anleitung.html")
+    if (SEITE / "anleitung-bilder").is_dir():
+        shutil.copytree(SEITE / "anleitung-bilder", ZIEL / "anleitung-bilder")
     (ZIEL / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
     (ZIEL / ".nojekyll").write_text("")
     mit_prog = sum(r["prog"] for r in daten["rennen"])

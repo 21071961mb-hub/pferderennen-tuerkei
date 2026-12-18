@@ -17,6 +17,8 @@ So kommen neue Rennen auf die Seite:
 
 Einmalig bei GitHub: Settings → Pages → Source: **GitHub Actions**.
 
+**Bedienungsanleitung** für Freunde (Deutsch, Türkisch, Englisch): `seite/anleitung.html`, online unter `…/anleitung.html` und im Tab *Anleitung* verlinkt. Die Bilder darin zeigen nur erfundene Namen, keine TJK-Daten.
+
 Ohne Code auf dem PC ansehen: nach `hochladen.ps1` die Datei `_site/index.html` öffnen.
 
 ### Was die Prognose rechnet

@@ -469,7 +469,8 @@
 
   // ------------------------------------------------------------------ Anleitung
   function hilfe() {
-    $("hilfe").innerHTML = '<h2>So kommen neue Rennen auf die Seite</h2>' +
+    $("hilfe").innerHTML = '<p><a class="btn" href="anleitung.html" target="_blank" rel="noopener" style="display:inline-block;background:#ffd166;color:#14213d;font-weight:700;border-radius:6px;padding:8px 14px;text-decoration:none">📖 Bedienungsanleitung · Kullanım Kılavuzu · User Guide (DE · TR · EN)</a></p>' +
+      '<h2>So kommen neue Rennen auf die Seite</h2>' +
       '<p>TJK verbietet automatische Abrufe von tjk.org (robots.txt). Deshalb holt die Seite die Daten nicht selbst, sondern liest die Dateien, die du bei TJK herunterlädst.</p>' +
       '<ol><li><b>Vor dem Renntag:</b> Auf tjk.org → <i>Günlük Yarış Programı</i> → Hipodrom wählen → <b>CSV</b> herunterladen (z. B. <code>18.12.2026-İstanbul-GunlukYarisProgrami-TR.csv</code>).</li>' +
       '<li><b>Nach dem Renntag:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> herunterladen.</li>' +
