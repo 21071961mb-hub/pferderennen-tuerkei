@@ -1,0 +1,105 @@
+# Pferderennen-Statistik
+
+Unsere gemeinsame, weltweite Pferderennen-Statistik. Erstes Land mit eigener Webseite: **Türkei** (alle TJK-Bahnen). Eigene Notizen pflegen wir in Obsidian (Projekt Gagnant).
+
+## Türkei-Seite (Renntage, Prognose, Statistiken)
+
+Die Seite zeigt je Stadt und Renntag alle Rennen mit der **Gagnant-Matrix** (0–100, A/B/K.O.), der Siegchance und den Chancen für **Platz 1, 2, 3, 4, 5 …** jedes Pferdes. Dazu: Kupon-Helfer (6'lı Ganyan), Pferde-Steckbriefe, Ranglisten für Jockeys, Trainer und Väter, Bahn- und Startbox-Statistik und eine **Rückprüfung** an gelaufenen Rennen. Die Seite ist wie die Fußball-Seite mit einem Zugangscode geschützt.
+
+**Wichtig:** tjk.org verbietet automatische Abrufe (robots.txt, nennt Claude ausdrücklich). Deshalb lädt hier kein Programm etwas von TJK. Die Daten kommen aus den Dateien, die wir selbst bei TJK herunterladen. Weil dieses Repo **öffentlich** ist, bleiben die TJK-Dateien und die Türkei-Tabellen nur auf dem PC. Zu GitHub kommt nur die mit dem Zugangscode **verschlüsselte** Seite (Ordner `online/`).
+
+So kommen neue Rennen auf die Seite:
+
+1. **Vor dem Renntag:** tjk.org → *Günlük Yarış Programı* → Hipodrom → **CSV** herunterladen.
+2. **Nach dem Renntag:** *Günlük Yarış Sonuçları* → **PDF** herunterladen.
+3. Am PC `hochladen.ps1` starten (Rechtsklick → *Mit PowerShell ausführen*). Das Skript holt die TJK-Dateien aus dem Download-Ordner, liest sie ein, prüft sie, verschlüsselt die Seite mit dem Zugangscode und lädt nur `online/` hoch. Beim ersten Mal fragt es nach dem Zugangscode und merkt ihn sich in `zugangscode.txt` (wird nicht hochgeladen).
+4. Die Aufgabe **Türkei-Seite veröffentlichen** (`.github/workflows/tuerkei.yml`) stellt die Seite online.
+
+Einmalig bei GitHub: Settings → Pages → Source: **GitHub Actions**.
+
+Ohne Code auf dem PC ansehen: nach `hochladen.ps1` die Datei `_site/index.html` öffnen.
+
+### Was die Prognose rechnet
+
+| Kategorie (Gagnant) | Gewicht | Woraus |
+| --- | --- | --- |
+| 1. Form & Formkurve | 25 % | „Son 6 Yarış“ aus dem Programm bzw. unsere Ergebnisse, Trend, Pause (KGS) |
+| 2. Startbox | 20 % | Box im Verhältnis zur Feldgröße, je nach Distanz |
+| 3. Speed | 20 % | Bestzeit auf dieser Distanz (Programm) und eigene Zeiten auf gleichem Boden |
+| 4. Boden & Distanz | 15 % | Platzierungen auf diesem Boden (S/K/Ç) und ähnlicher Distanz, K.O. bei 3× chancenlos |
+| 5. Jockey & Trainer | 10 % | Siegquote vor dem Renntag (geglättet) |
+| 6. Gewicht & HP | 10 % | Kilo im Vergleich zum Feld, HP außerhalb von Handicaps |
+
+Die Siegchance mischt Matrix und Markt (AGF, sonst Ganyan). Daraus werden alle Einläufe 4000-mal durchgespielt (Plackett-Luce) → Chance für jeden Platz. Gewichte und Mischung lassen sich auf der Seite einstellen. Es fehlen noch Pace/Laufstil, Sektionalzeiten und Rennberichte. Keine Wettberatung.
+
+## Europa: Was passiert jeden Morgen?
+
+Um 07:00 Uhr (Türkei) bzw. 05:00 Uhr (Deutschland, Winter) läuft die Aufgabe **Tägliche Aktualisierung** (`.github/workflows/taeglich.yml`):
+
+1. **Betfair-Startpreise (BSP)** vom Vortag laden – kostenlos, ohne Login. Länder: GB, IE, FR, US, AU, ZA.
+2. **Ergebnisse über rpscrape** laden – kostenlos, GB, IE, FR. Fällt das aus, läuft der Rest trotzdem weiter.
+3. Daten **prüfen** (`scripts/pruefen.py`).
+4. **Tabellen** unter `auswertung/` neu berechnen.
+5. Änderungen automatisch speichern.
+
+Von Hand starten: Reiter **Actions** → **Tägliche Aktualisierung** → **Run workflow** (optional mit Datum, z. B. um ältere Tage nachzuladen).
+
+## Tabellen
+
+| Datei | Inhalt |
+| --- | --- |
+| `auswertung/uebersicht.md` | Datenbestand je Land |
+| `auswertung/favoriten.md` | Wie oft gewinnt der Favorit, und lohnt sich 1 € darauf? |
+| `auswertung/quotenbereiche.md` | Trefferquote und Rendite je Quotenbereich |
+| `auswertung/jockeys.md` | Jockey-Rangliste |
+| `auswertung/trainer.md` | Trainer-Rangliste |
+
+## Ordner
+
+```text
+schema/tabellen.json     welche Spalten jede Tabelle hat (Pflichtfelder, erlaubte Werte)
+daten/<LAND>/<JAHR>/     rennen.csv · starter.csv · ergebnisse.csv · quoten.csv
+stammdaten/              eine Obsidian-Notiz je Land, Rennbahn, Pferd, Person
+  rennbahnen/aliase.csv  Kurznamen der Quellen -> unsere Rennbahn-ID
+rennen/<LAND>/<JAHR>/    eine Notiz je Renntag (Tipps, Eindrücke)
+eingang/tuerkei/         TJK-Dateien (nur auf dem PC, nicht bei GitHub)
+online/                  die verschlüsselte Seite (wird veröffentlicht)
+seite/                   die Webseite (index.html, app.js, huelle.html = Code-Abfrage)
+vorlagen/                Obsidian-Vorlagen für neue Notizen
+scripts/                 Importe, Prüfung, Auswertung (nur Python, keine Zusatzpakete)
+auswertung/              automatisch erzeugte Tabellen – nicht von Hand ändern
+```
+
+## Regeln
+
+- **Einheiten:** Distanz in Metern, Gewicht in kg, Quoten dezimal (5/2 → 3,5).
+- **Länder:** ISO-Code (DE, GB, IE, FR, US, AU, HK, JP …).
+- **IDs:** klein, mit Bindestrich. Rennbahn `kempton`, Pferd `torquator-tasso`, Rennen `GB-kempton-20261211-1305`.
+- **Jede Zeile nennt ihre Quelle** (`quelle`).
+- Meldet ein Import „Rennbahnen ohne Alias“, den Kurznamen in `stammdaten/rennbahnen/aliase.csv` eintragen.
+
+## Mitmachen mit Obsidian
+
+1. Repo klonen und den Ordner in Obsidian als Vault öffnen.
+2. Plugin **Obsidian Git** installieren (holt und speichert Änderungen).
+3. Kern-Plugin **Vorlagen** auf den Ordner `vorlagen/` stellen.
+4. Änderungen auf einem eigenen Branch speichern und als Pull Request schicken. Die **Prüfung** läuft automatisch.
+
+## Lokal testen
+
+```bash
+python -m unittest discover -s tests -v      # Tests mit erfundenen Testdaten
+python scripts/import_betfair.py --datum 2026-12-11
+python scripts/pruefen.py
+python scripts/auswertung.py
+```
+
+## Quellen und Nutzung
+
+| Quelle | Inhalt | Kosten |
+| --- | --- | --- |
+| [Betfair BSP](https://promo.betfair.com/betfairsp/prices) | Startpreise, Sieger | kostenlos |
+| [rpscrape](https://github.com/joenano/rpscrape) | Ergebnisse, Starter, Jockeys, Trainer (GB, IE, FR …) | kostenlos |
+| TJK (tjk.org), von Hand | Türkei: Programme (CSV) und Ergebnisse (PDF) | kostenlos |
+
+rpscrape liest eine fremde Webseite aus. Deshalb läuft es nur einmal am Tag, und das Repo bleibt privat. Bezahlte Quellen (z. B. The Racing API) kommen erst dazu, wenn alles läuft.

@@ -1,0 +1,39 @@
+# Veröffentlicht die Türkei-Seite (Ordner online/) bei GitHub Pages.
+# Die Seite wird auf dem PC mit hochladen.ps1 gebaut und ist mit dem Zugangscode verschlüsselt.
+# Die TJK-Dateien selbst kommen nie zu GitHub (öffentliches Repo). Nichts wird von tjk.org geladen.
+name: Türkei-Seite veröffentlichen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "online/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  veroeffentlichen:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nur verschlüsselte Seite veröffentlichen
+        run: |
+          test -f online/inhalt/seite.bin || { echo "::error::online/ enthält keine verschlüsselte Seite"; exit 1; }
+          if grep -q "window.DATEN" online/index.html; then echo "::error::online/index.html ist unverschlüsselt"; exit 1; fi
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: online
+      - id: deploy
+        uses: actions/deploy-pages@v4

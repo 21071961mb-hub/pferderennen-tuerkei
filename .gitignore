@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.obsidian/workspace*.json
+.obsidian/cache
+.DS_Store
+.trash/
+_site/
+
+# Öffentliches Repo: TJK-Dateien und Türkei-Tabellen bleiben nur auf dem PC
+eingang/tuerkei/*
+!eingang/tuerkei/LIESMICH.md
+daten/TR/
+tests/fixtures/tjk/
+zugangscode.txt

@@ -1,0 +1,69 @@
+# Holt jeden Morgen die Daten vom Vortag, prüft sie und rechnet die Tabellen neu.
+name: Tägliche Aktualisierung
+
+on:
+  schedule:
+    - cron: "0 4 * * *"   # 04:00 UTC = 07:00 Uhr Türkei / 05:00 Uhr Deutschland (Winter)
+  workflow_dispatch:       # zusätzlich per Knopf "Run workflow" startbar
+    inputs:
+      datum:
+        description: "Datum YYYY-MM-DD (leer = gestern)"
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: taeglich
+  cancel-in-progress: false
+
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Datum festlegen
+        run: echo "DATUM=${{ inputs.datum || '' }}" >> "$GITHUB_ENV"
+
+      - name: Datum auf gestern setzen, falls leer
+        if: env.DATUM == ''
+        run: echo "DATUM=$(date -u -d yesterday +%F)" >> "$GITHUB_ENV"
+
+      - name: Betfair-Quoten (kostenlos)
+        run: python scripts/import_betfair.py --datum "$DATUM"
+
+      - name: Ergebnisse über rpscrape (kostenlos, Europa)
+        continue-on-error: true   # fällt rpscrape aus, laufen Betfair und Auswertung trotzdem
+        run: |
+          git clone --depth 1 https://github.com/joenano/rpscrape.git /tmp/rpscrape
+          pip install requests tomli orjson aiohttp lxml
+          touch /tmp/marker
+          cd /tmp/rpscrape/scripts
+          for region in gb ire fr; do
+            python rpscrape.py -d "$(echo "$DATUM" | tr - /)" -r "$region" || echo "rpscrape $region fehlgeschlagen"
+          done
+          cd "$GITHUB_WORKSPACE"
+          find /tmp/rpscrape -name '*.csv' -newer /tmp/marker -print0 | xargs -0 -r python scripts/import_rpscrape.py
+
+      - name: Daten prüfen
+        run: python scripts/pruefen.py
+
+      - name: Tabellen neu berechnen
+        run: python scripts/auswertung.py
+
+      - name: Änderungen speichern
+        run: |
+          git config user.name "pferderennen-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add daten auswertung
+          if git diff --cached --quiet; then
+            echo "Keine neuen Daten."
+          else
+            git commit -m "Daten vom $DATUM"
+            git push
+          fi

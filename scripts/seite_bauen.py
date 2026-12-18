@@ -1,0 +1,154 @@
+"""Baut die Statistik-Webseite (Türkei) aus den Tabellen unter daten/TR/.
+
+  python scripts/seite_bauen.py                    # -> _site/ (ohne Zugangscode, nur zum Ansehen auf dem PC)
+  SEITEN_CODE=... python scripts/seite_bauen.py online   # -> online/ verschlüsselt (das wird veröffentlicht)
+
+Das Repo ist öffentlich. Deshalb werden die TJK-Daten nur auf dem PC verarbeitet; zu GitHub kommt
+nur die verschlüsselte Seite im Ordner online/ (hochladen.ps1 erledigt alles).
+
+Die Seite selbst rechnet im Browser: Kennzahlen, Gagnant-Matrix, Wahrscheinlichkeiten für Platz 1, 2, 3 …
+und die Rückprüfung an gelaufenen Rennen. Hier werden nur die Daten zusammengestellt.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import gzip
+import json
+import os
+import re
+import shutil
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+from common import ROOT, SCHEMA, lese_csv
+
+SEITE = ROOT / "seite"
+ZIEL = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "_site")
+RUNDEN = 600_000
+
+
+def alle(tabelle: str, land: str = "TR") -> list[dict]:
+    zeilen = []
+    for pfad in sorted((ROOT / "daten" / land).glob(f"*/{SCHEMA[tabelle]['datei']}")):
+        zeilen += lese_csv(pfad)
+    return zeilen
+
+
+def person_key(name: str) -> str:
+    """'ER.CANKILIÇ' und 'E.CANKILIÇ' sind dieselbe Person: erster Buchstabe + Nachname."""
+    n = re.sub(r"\s+(AP|APR)$", "", (name or "").strip().upper())
+    if not n:
+        return ""
+    nach = re.split(r"[.\s]", n)[-1] or n
+    return f"{n[0]}.{nach}"
+
+
+def zeit_s(text: str) -> float | None:
+    m = re.match(r"^(\d)[:.](\d\d)[.,](\d\d)$", (text or "").strip())
+    return round(int(m.group(1)) * 60 + int(m.group(2)) + int(m.group(3)) / 100, 2) if m else None
+
+
+def num(x):
+    try:
+        v = float(str(x).replace(",", "."))
+        return int(v) if v.is_integer() else v
+    except (TypeError, ValueError):
+        return None
+
+
+def daten_bauen() -> dict:
+    rennen = {r["rennen_id"]: r for r in alle("rennen")}
+    starter = defaultdict(list)
+    for s in alle("starter"):
+        starter[s["rennen_id"]].append(s)
+    prog = {(p["rennen_id"], p["pferd"]): p for p in alle("tjk_programm")}
+    erg = {(e["rennen_id"], e["pferd"]): e for e in alle("ergebnisse")}
+
+    namen_j, namen_t = defaultdict(Counter), defaultdict(Counter)
+    out = []
+    for rid in sorted(rennen, key=lambda k: (rennen[k]["datum"], rennen[k]["rennbahn"], rennen[k]["startzeit"])):
+        r = rennen[rid]
+        pferde = []
+        for s in sorted(starter[rid], key=lambda s: num(s["startnr"]) or 99):
+            p = prog.get((rid, s["pferd"]), {})
+            e = erg.get((rid, s["pferd"]), {})
+            jk, tk = person_key(s["jockey"]), person_key(s["trainer"])
+            namen_j[jk][s["jockey"]] += 1
+            namen_t[tk][s["trainer"]] += 1
+            pferde.append({k: v for k, v in {
+                "id": s["pferd"], "n": s["pferd_name"], "nr": num(s["startnr"]), "box": num(s["box"]),
+                "a": num(s["alter"]), "g": s["geschlecht"], "kg": num(s["gewicht_kg"]), "j": jk, "t": tk,
+                "o": s["besitzer"], "v": s["vater"], "m": s["mutter"], "hp": num(p.get("hp") or s["rating"]),
+                "agf": num(p.get("agf")), "form": p.get("form6") or None, "kgs": num(p.get("kgs")),
+                "bz": zeit_s(p.get("beste_zeit", "")), "ausr": p.get("ausruestung") or None,
+                "ds": 1 if p.get("tercihli_start") else None,
+                "pl": num(e.get("platz")), "st": e.get("status") or None, "ab": num(e.get("abstand_laengen")),
+                "zs": num(e.get("zeit_s")), "gy": num(e.get("sp_dezimal")),
+            }.items() if v not in (None, "")})
+        out.append({k: v for k, v in {
+            "id": rid, "d": r["datum"], "b": r["rennbahn"], "bn": r["rennbahn_name"], "z": r["startzeit"],
+            "nr": num(re.sub(r"\D", "", r["name"])), "kat": r["kategorie"], "dist": num(r["distanz_m"]),
+            "boden": r["boden"], "preis": num(r["preisgeld"]),
+            "prog": 1 if any("agf" in p or "box" in p for p in pferde) else 0,
+            "erg": 1 if any("pl" in p for p in pferde) else 0, "p": pferde,
+        }.items() if v not in (None, "")})
+    personen = {k: c.most_common(1)[0][0] for d in (namen_j, namen_t) for k, c in d.items()}
+    return {"stand": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "rennen": out,
+            "namen": personen}
+
+
+def verschluesseln(text: str, code: str) -> bytes:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
+    return b"FB1" + salt + iv + AESGCM(key).encrypt(iv, gzip.compress(text.encode("utf-8"), 9), None)
+
+
+def main() -> int:
+    daten = daten_bauen()
+    n_r = len(daten["rennen"])
+    if n_r == 0:
+        print("Keine Rennen – Seite wird nicht gebaut.")
+        return 1
+    html = (SEITE / "index.html").read_text(encoding="utf-8")
+    js = (SEITE / "app.js").read_text(encoding="utf-8")
+    daten_js = "window.DATEN=" + json.dumps(daten, ensure_ascii=False, separators=(",", ":")) + ";"
+    for alt, neu in (('<script src="daten.js"></script>', daten_js), ('<script src="app.js"></script>', js)):
+        assert html.count(alt) == 1, alt
+        html = html.replace(alt, "<script>\n" + neu.replace("</script", "<\\/script") + "\n</script>")
+
+    if ZIEL.exists():
+        shutil.rmtree(ZIEL)
+    ZIEL.mkdir()
+    code = os.environ.get("SEITEN_CODE", "")
+    if ZIEL.name == "online" and not code:
+        print("Für online/ ist ein Zugangscode nötig (SEITEN_CODE). Abbruch, damit nichts unverschlüsselt hochgeladen wird.")
+        return 1
+    if code:
+        stand = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M")
+        (ZIEL / "inhalt").mkdir()
+        (ZIEL / "inhalt" / "seite.bin").write_bytes(verschluesseln(html, code))
+        huelle = (SEITE / "huelle.html").read_text(encoding="utf-8")
+        huelle = (huelle.replace("%%TITEL%%", "Pferderennen-Statistik")
+                  .replace("%%DATEI%%", f"inhalt/seite.bin?v={stand}").replace("%%RUNDEN%%", str(RUNDEN)))
+        (ZIEL / "index.html").write_text(huelle, encoding="utf-8")
+        print("Seite verschlüsselt (Zugangscode aus SEITEN_CODE).")
+    else:
+        (ZIEL / "index.html").write_text(html, encoding="utf-8")
+        print("Seite OHNE Zugangscode gebaut (nur zum lokalen Ansehen).")
+    (ZIEL / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
+    (ZIEL / ".nojekyll").write_text("")
+    mit_prog = sum(r["prog"] for r in daten["rennen"])
+    mit_erg = sum(r["erg"] for r in daten["rennen"])
+    print(f"Fertig: {ZIEL} · {n_r} Rennen ({mit_prog} mit Programm, {mit_erg} mit Ergebnis)")
+    return 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

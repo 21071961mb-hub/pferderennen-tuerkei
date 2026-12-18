@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Pferderennen-Statistik – Türkei</title>
+<style>
+  :root{--a:#1f6fd1;--b:#e8780c;--s:#2e9e4f;--u:#9a9a9a;--n:#d33c3c;--bg:#f5f6f8;--card:#fff;--line:#e2e5ea;--txt:#1d2330;--muted:#677084;--head:#14213d}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,system-ui,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+  header{background:var(--head);color:#fff;padding:14px 20px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:4px 0 0;color:#c9d2e3;font-size:13px}
+  nav{background:#1c2b4d;display:flex;flex-wrap:wrap;gap:2px;padding:0 12px;position:sticky;top:0;z-index:5}
+  nav button{background:none;border:0;color:#c9d2e3;padding:10px 12px;font-size:14px;cursor:pointer;border-bottom:3px solid transparent;border-radius:0}
+  nav button.on{color:#fff;border-bottom-color:var(--b);font-weight:600}
+  main{max-width:1300px;margin:0 auto;padding:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 10px} h3{font-size:15px;margin:14px 0 8px}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:flex-end}
+  label.f{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
+  select,input[type=text],input[type=number]{font-size:14px;padding:6px 8px;border:1px solid #bfc6d1;border-radius:6px;background:#fff}
+  input[type=text]{width:240px}
+  button{font-size:14px;padding:7px 14px;border:0;border-radius:6px;background:var(--head);color:#fff;cursor:pointer}
+  button.sec{background:#e9edf3;color:var(--txt)}
+  .hint{color:var(--muted);font-size:12px;font-weight:400}
+  .tablewrap{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+  th{background:#f0f2f6;font-weight:600;cursor:pointer;user-select:none}
+  td.l,th.l{text-align:left}
+  tr:hover td{background:#fafbfd}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-bottom:10px}
+  .tile{border:1px solid var(--line);border-radius:8px;padding:10px;text-align:center}
+  .tile .v{font-size:22px;font-weight:700} .tile .l{font-size:12px;color:var(--muted)}
+  .race{border:1px solid var(--line);border-radius:10px;margin-bottom:14px;overflow:hidden;background:#fff}
+  .race .rh{background:#f0f2f6;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
+  .race .rh b{font-size:15px}
+  .race .tip{padding:6px 12px;font-size:13px;border-bottom:1px solid var(--line);background:#fbfcfe}
+  .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
+  .pA{background:#dff3e5;color:#1d7a3b} .pB{background:#fff0dc;color:#a3560a} .pX{background:#eceff4;color:#677084} .pKO{background:#fde2e2;color:#b02a2a}
+  .win td{background:#eefaf1} .tip b.nr{display:inline-block;min-width:22px;text-align:center;border-radius:5px;background:var(--head);color:#fff;margin:0 2px;padding:0 4px}
+  .bar{display:inline-block;width:54px;height:8px;background:#eceff4;border-radius:4px;vertical-align:middle;overflow:hidden;margin-right:4px}
+  .bar span{display:block;height:100%;background:var(--a)}
+  .heat{font-variant-numeric:tabular-nums}
+  .form span{display:inline-block;width:18px;height:18px;line-height:18px;border-radius:4px;font-size:11px;color:#fff;font-weight:700;margin-right:1px}
+  .fS{background:#7d55c7} .fK{background:#b07a3a} .fÇ{background:#3e9a4f} .fX{background:#9a9a9a}
+  .warn{background:#fff6e0;border:1px solid #f0d58a;border-radius:6px;padding:8px 10px;margin:8px 0;font-size:13px}
+  details{border:1px solid var(--line);border-radius:8px;margin:8px 0;padding:0 10px;background:#fff}
+  details>summary{cursor:pointer;font-weight:600;padding:8px 0}
+  .sl{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px 18px;padding:6px 0 10px}
+  .sl label{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+  .sl input[type=range]{width:120px}
+  .muted{color:var(--muted)} .ok{color:var(--s);font-weight:700} .bad{color:var(--n);font-weight:700}
+  .sec-hidden{display:none}
+  .small{font-size:12px}
+  @media(max-width:700px){main{padding:8px} .card{padding:10px} th,td{padding:4px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐎 Pferderennen-Statistik · Türkei</h1>
+  <p id="stand"></p>
+</header>
+<nav id="nav">
+  <button data-t="renntage" class="on">Renntage &amp; Prognose</button>
+  <button data-t="kupon">Kupon-Helfer</button>
+  <button data-t="pferde">Pferde</button>
+  <button data-t="jockeys">Jockeys</button>
+  <button data-t="trainer">Trainer</button>
+  <button data-t="vater">Abstammung</button>
+  <button data-t="bahnen">Bahnen</button>
+  <button data-t="rueck">Rückprüfung</button>
+  <button data-t="hilfe">Anleitung</button>
+</nav>
+<main>
+  <section id="t-renntage">
+    <div class="card">
+      <div class="row">
+        <label class="f">Stadt<select id="rStadt"></select></label>
+        <label class="f">Renntag<select id="rTag"></select></label>
+        <label class="f">Anzeige<select id="rPlaetze"><option value="5">Plätze 1–5</option><option value="3">Plätze 1–3</option><option value="8">Plätze 1–8</option></select></label>
+      </div>
+      <details id="einst">
+        <summary>Modell einstellen (Gagnant-Matrix und Markt)</summary>
+        <div class="sl" id="regler"></div>
+        <div class="hint">Gewichte wie in „Gagnant – Parameter“. „Modell ↔ Markt“: 100 % = nur unsere Matrix, 0 % = nur AGF bzw. Ganyan. Änderungen gelten sofort für Prognose, Kupon und Rückprüfung und bleiben auf diesem Gerät gespeichert.</div>
+        <button class="sec" id="reset">Standardwerte</button>
+      </details>
+    </div>
+    <div id="rListe"></div>
+  </section>
+
+  <section id="t-kupon" class="sec-hidden">
+    <div class="card">
+      <h2>Kupon-Helfer (6'lı Ganyan / Altılı)</h2>
+      <div class="row">
+        <label class="f">Stadt<select id="kStadt"></select></label>
+        <label class="f">Renntag<select id="kTag"></select></label>
+        <label class="f">Erstes Rennen<select id="kStart"></select></label>
+        <label class="f">Ayaks<input type="number" id="kAyak" value="6" min="2" max="7" style="width:70px"></label>
+        <label class="f">Abdeckung je Rennen (%)<input type="number" id="kZiel" value="70" min="30" max="99" style="width:80px"></label>
+        <label class="f">Max. Pferde je Rennen<input type="number" id="kMax" value="5" min="1" max="12" style="width:70px"></label>
+        <label class="f">Preis je Kombination (TL)<input type="number" id="kPreis" value="1.25" step="0.05" style="width:90px"></label>
+      </div>
+      <p class="hint">Für jedes Rennen werden die Pferde mit der höchsten Siegchance genommen, bis die gewünschte Abdeckung erreicht ist. Trefferchance = Produkt der Abdeckungen (nur eine Schätzung). Nur zum Üben, keine Wettberatung.</p>
+      <div id="kOut"></div>
+    </div>
+  </section>
+
+  <section id="t-pferde" class="sec-hidden">
+    <div class="card">
+      <div class="row">
+        <label class="f">Pferd suchen<input type="text" id="pSuche" placeholder="z. B. GÜRDALHAN" list="pListe"></label>
+        <datalist id="pListe"></datalist>
+        <label class="f">Stadt<select id="pStadt"></select></label>
+      </div>
+    </div>
+    <div id="pOut"></div>
+  </section>
+
+  <section id="t-jockeys" class="sec-hidden"><div class="card"><div class="row" id="jFilter"></div></div><div class="card"><div class="tablewrap" id="jOut"></div></div></section>
+  <section id="t-trainer" class="sec-hidden"><div class="card"><div class="row" id="tFilter"></div></div><div class="card"><div class="tablewrap" id="tOut"></div></div></section>
+  <section id="t-vater" class="sec-hidden"><div class="card"><div class="row" id="vFilter"></div></div><div class="card"><div class="tablewrap" id="vOut"></div></div></section>
+  <section id="t-bahnen" class="sec-hidden"><div id="bOut"></div></section>
+  <section id="t-rueck" class="sec-hidden">
+    <div class="card">
+      <h2>Rückprüfung: Wie oft lag das Modell richtig?</h2>
+      <div class="row">
+        <label class="f">Rennen<select id="rkArt"><option value="prog">nur mit TJK-Programm (AGF, Box, Form)</option><option value="alle">alle gelaufenen Rennen</option></select></label>
+        <label class="f">Stadt<select id="rkStadt"></select></label>
+      </div>
+      <p class="hint">Für jedes gelaufene Rennen rechnet die Seite die Prognose nur mit dem, was <b>vor</b> dem Renntag bekannt war, und vergleicht mit dem Einlauf. Ohne Programm fehlen AGF, Box und Formzeile; dann dient die Ganyan-Quote als Markt.</p>
+      <div id="rkOut"></div>
+    </div>
+  </section>
+  <section id="t-hilfe" class="sec-hidden"><div class="card" id="hilfe"></div></section>
+</main>
+<script src="daten.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

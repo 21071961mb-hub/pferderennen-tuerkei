@@ -1,0 +1,168 @@
+{
+  "_hinweis": "Spalten der CSV-Dateien unter daten/<LAND>/<JAHR>/. 'pflicht' darf nicht leer sein. 'schluessel' macht eine Zeile eindeutig. Einheiten: Distanz in Metern, Gewicht in kg, Quoten dezimal.",
+  "rennen": {
+    "datei": "rennen.csv",
+    "schluessel": [
+      "rennen_id"
+    ],
+    "pflicht": [
+      "rennen_id",
+      "datum",
+      "land",
+      "rennbahn",
+      "startzeit",
+      "quelle"
+    ],
+    "spalten": [
+      "rennen_id",
+      "datum",
+      "land",
+      "rennbahn",
+      "rennbahn_name",
+      "startzeit",
+      "name",
+      "kategorie",
+      "disziplin",
+      "distanz_m",
+      "boden",
+      "preisgeld",
+      "waehrung",
+      "starter",
+      "quelle"
+    ]
+  },
+  "starter": {
+    "datei": "starter.csv",
+    "schluessel": [
+      "rennen_id",
+      "pferd"
+    ],
+    "pflicht": [
+      "rennen_id",
+      "pferd",
+      "pferd_name",
+      "quelle"
+    ],
+    "spalten": [
+      "rennen_id",
+      "pferd",
+      "pferd_name",
+      "startnr",
+      "box",
+      "alter",
+      "geschlecht",
+      "gewicht_kg",
+      "jockey",
+      "trainer",
+      "besitzer",
+      "vater",
+      "mutter",
+      "muttervater",
+      "rating",
+      "quelle"
+    ]
+  },
+  "ergebnisse": {
+    "datei": "ergebnisse.csv",
+    "schluessel": [
+      "rennen_id",
+      "pferd"
+    ],
+    "pflicht": [
+      "rennen_id",
+      "pferd",
+      "status",
+      "quelle"
+    ],
+    "spalten": [
+      "rennen_id",
+      "pferd",
+      "platz",
+      "status",
+      "abstand_laengen",
+      "zeit_s",
+      "sp_dezimal",
+      "quelle"
+    ]
+  },
+  "quoten": {
+    "datei": "quoten.csv",
+    "schluessel": [
+      "rennen_id",
+      "pferd",
+      "quelle",
+      "markt",
+      "art"
+    ],
+    "pflicht": [
+      "rennen_id",
+      "pferd",
+      "quelle",
+      "markt",
+      "art",
+      "wert"
+    ],
+    "spalten": [
+      "rennen_id",
+      "datum",
+      "land",
+      "rennbahn",
+      "startzeit",
+      "pferd",
+      "pferd_name",
+      "quelle",
+      "markt",
+      "art",
+      "wert",
+      "wap_vorher",
+      "wap_morgen",
+      "volumen",
+      "gewonnen"
+    ]
+  },
+  "tjk_programm": {
+    "datei": "tjk_programm.csv",
+    "schluessel": [
+      "rennen_id",
+      "pferd"
+    ],
+    "pflicht": [
+      "rennen_id",
+      "pferd",
+      "quelle"
+    ],
+    "spalten": [
+      "rennen_id",
+      "pferd",
+      "startnr",
+      "ausruestung",
+      "hp",
+      "agf",
+      "agf_rang",
+      "form6",
+      "kgs",
+      "s20",
+      "beste_zeit",
+      "tercihli_start",
+      "quelle"
+    ]
+  },
+  "_werte": {
+    "status": [
+      "beendet",
+      "nicht_beendet",
+      "disqualifiziert",
+      "nichtstarter"
+    ],
+    "markt": [
+      "sieg",
+      "platz"
+    ],
+    "art": [
+      "BSP",
+      "SP",
+      "Toto",
+      "Morgen"
+    ]
+  }
+}

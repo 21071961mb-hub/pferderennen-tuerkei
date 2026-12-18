@@ -1,0 +1,4 @@
+date,region,course,off,race_name,type,class,pattern,dist_m,going,ran,num,pos,draw,ovr_btn,horse,age,sex,lbs,jockey,trainer,prize,or,secs,dec,sire,dam,damsire,owner
+2026-12-11,GB,Kempton (AW),1:05,Testhandicap,Flat,Class 4,,1609,Standard,3,1,1,2,0,Testpferd Eins (IRE),4,G,130,J Muster,T Trainer,5000,75,98.5,2.5,Vater A,Mutter A,MV A,Besitzer A
+2026-12-11,GB,Kempton (AW),1:05,Testhandicap,Flat,Class 4,,1609,Standard,3,2,2,1,1.5,Testpferd Zwei,5,M,128,K Beispiel,T Trainer,5000,72,98.8,4.0,Vater B,Mutter B,MV B,Besitzer B
+2026-12-11,GB,Kempton (AW),1:05,Testhandicap,Flat,Class 4,,1609,Standard,3,3,PU,3,,Testpferd Drei,3,F,120,J Muster,U Trainer,5000,70,,9.0,Vater C,Mutter C,MV C,Besitzer C

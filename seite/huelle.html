@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>%%TITEL%%</title>
+<style>
+  *{box-sizing:border-box} button,input{font-family:inherit}
+  body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#14213d;
+       font-family:-apple-system,"Segoe UI",system-ui,Arial,sans-serif;color:#1d2330;padding:16px}
+  .box{background:#fff;border-radius:14px;padding:28px 24px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
+  h1{font-size:20px;margin:0 0 6px} p{margin:6px 0;color:#677084;font-size:14px}
+  .ball{font-size:40px;line-height:1}
+  input{width:100%;font-size:26px;letter-spacing:8px;text-align:center;padding:10px;border:2px solid #cfd5df;border-radius:10px;margin:14px 0 10px}
+  input:focus{outline:none;border-color:#1f6fd1}
+  button{width:100%;font-size:17px;font-weight:600;padding:12px;border:0;border-radius:10px;background:#1f6fd1;color:#fff;cursor:pointer}
+  button:disabled{opacity:.6;cursor:wait}
+  #msg{min-height:20px;margin-top:10px;font-size:14px}
+  #msg.err{color:#d33c3c} #msg.ok{color:#2e9e4f}
+  label{display:flex;gap:6px;align-items:center;justify-content:center;font-size:13px;color:#677084;margin-top:10px}
+  label input{width:auto;margin:0}
+  .src{font-size:11px;color:#9aa3b2;margin-top:16px}
+</style>
+</head>
+<body>
+<form class="box" id="f" autocomplete="off">
+  <div class="ball">🐎</div>
+  <h1>%%TITEL%%</h1>
+  <p id="t_hint"></p>
+  <input id="code" type="password" inputmode="numeric" autocomplete="off" autofocus aria-label="Code">
+  <button id="go" type="submit"></button>
+  <label><input type="checkbox" id="merk" checked><span id="t_merk"></span></label>
+  <div id="msg"></div>
+  <p class="src">Daten: TJK (Programme und Ergebnisse, von Hand heruntergeladen) · privat, nicht kommerziell · keine Wettberatung</p>
+</form>
+<noscript><p style="color:#fff">JavaScript ist nötig.</p></noscript>
+<script>
+(function () {
+  var T = {
+    de: ["Bitte gib den Zugangscode ein.", "Öffnen", "Auf diesem Gerät merken", "Falscher Code.", "Wird geöffnet …", "Dein Browser ist zu alt. Bitte aktualisiere ihn (Safari ab iOS 16.4, Chrome).", "Daten konnten nicht geladen werden. Bitte Internet prüfen und Seite neu laden."],
+    en: ["Please enter the access code.", "Open", "Remember on this device", "Wrong code.", "Opening …", "Your browser is too old. Please update it (Safari iOS 16.4+, Chrome).", "Could not load the data. Check your internet and reload."],
+    fr: ["Saisis le code d'accès.", "Ouvrir", "Mémoriser sur cet appareil", "Code incorrect.", "Ouverture …", "Ton navigateur est trop ancien. Mets-le à jour (Safari iOS 16.4+, Chrome).", "Impossible de charger les données. Vérifie Internet et recharge la page."],
+    es: ["Introduce el código de acceso.", "Abrir", "Recordar en este dispositivo", "Código incorrecto.", "Abriendo …", "Tu navegador es demasiado antiguo. Actualízalo (Safari iOS 16.4+, Chrome).", "No se pudieron cargar los datos. Revisa Internet y recarga."],
+    tr: ["Lütfen giriş kodunu yaz.", "Aç", "Bu cihazda hatırla", "Kod yanlış.", "Açılıyor …", "Tarayıcın çok eski. Lütfen güncelle (Safari iOS 16.4+, Chrome).", "Veriler yüklenemedi. İnterneti kontrol edip sayfayı yenile."],
+    it: ["Inserisci il codice di accesso.", "Apri", "Ricorda su questo dispositivo", "Codice errato.", "Apertura …", "Il browser è troppo vecchio. Aggiornalo (Safari iOS 16.4+, Chrome).", "Impossibile caricare i dati. Controlla Internet e ricarica."]
+  };
+  var lang = null;
+  try { lang = new URLSearchParams(location.search).get("lang") || localStorage.getItem("pr-lang"); } catch (e) {}
+  if (!T[lang]) lang = (navigator.language || "de").slice(0, 2).toLowerCase();
+  if (!T[lang]) lang = "de";
+  var L = T[lang];
+  var $ = function (id) { return document.getElementById(id); };
+  $("t_hint").textContent = L[0]; $("go").textContent = L[1]; $("t_merk").textContent = L[2];
+  function msg(t, cls) { $("msg").textContent = t; $("msg").className = cls || ""; }
+
+  if (!(window.crypto && crypto.subtle && window.DecompressionStream && window.TextEncoder)) {
+    msg(L[5], "err"); $("go").disabled = true; return;
+  }
+
+  var DATEI = "%%DATEI%%", RUNDEN = %%RUNDEN%%, KEY = "pr-zugang";
+  var laden = fetch(DATEI, { cache: "no-cache" }).then(function (r) {
+    if (!r.ok) throw new Error("http " + r.status);
+    return r.arrayBuffer();
+  });
+
+  function oeffnen(code, merken) {
+    $("go").disabled = true; msg(L[4], "ok");
+    return laden.then(function (buf) {
+      var b = new Uint8Array(buf);
+      if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) throw new Error("format");
+      var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
+      return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"])
+        .then(function (k) {
+          return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: RUNDEN, hash: "SHA-256" },
+                                         k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+        })
+        .then(function (key) {
+          return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct).catch(function () { throw new Error("code"); });
+        });
+    }, function () { throw new Error("netz"); })
+    .then(function (plain) {
+      try { if (merken) localStorage.setItem(KEY, code); else localStorage.removeItem(KEY); } catch (e) {}
+      var s = new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"));
+      return new Response(s).text();
+    })
+    .then(function (html) {
+      try { sessionStorage.setItem("pr-z", code); } catch (e) {}
+      document.open(); document.write(html); document.close();
+    })
+    .catch(function (e) {
+      $("go").disabled = false;
+      if (e && e.message === "code") {
+        try { localStorage.removeItem(KEY); } catch (x) {}
+        msg(L[3], "err"); $("code").value = ""; $("code").focus();
+      } else if (e && e.message === "netz") { msg(L[6], "err"); }
+      else { msg(L[6] + " (" + (e && e.message) + ")", "err"); }
+    });
+  }
+
+  $("f").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var c = $("code").value.trim();
+    if (c) oeffnen(c, $("merk").checked);
+  });
+
+  var gemerkt = null;
+  try { gemerkt = localStorage.getItem(KEY); } catch (e) {}
+  if (gemerkt) oeffnen(gemerkt, true);
+})();
+</script>
+</body>
+</html>
