@@ -467,6 +467,156 @@
   }
   function kachel(v, l) { return '<div class="tile"><div class="v">' + v + '</div><div class="l">' + l + "</div></div>"; }
 
+  // ------------------------------------------------------------------ Tab: Aktuelle Rennen (Türkei + Deutschland)
+  var DE = window.DE_AKTUELL || null, DLAEUFE = {}, DPERS = {}, DBASIS = 0.1;
+  function heuteISO(plus) { var t = new Date(); t.setDate(t.getDate() + (plus || 0)); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 10); }
+  function dKey(n) { return String(n || "").toLowerCase().replace(/\s*\([a-z]{2,3}\)\s*$/, "").trim(); }
+  function deIndex() {
+    DLAEUFE = {}; DPERS = {}; var s = 0, n = 0;
+    if (!DE) return;
+    DE.rennen.forEach(function (r) {
+      if (!r.erg) return;
+      var feld = r.p.filter(function (p) { return p.pl; }); n += feld.length; s += 1;
+      feld.forEach(function (p) {
+        var l = { d: r.d, b: r.b, boden: r.boden, dist: r.dist, pl: p.pl, n: feld.length, q: p.q, kg: p.kg };
+        (DLAEUFE[dKey(p.n)] = DLAEUFE[dKey(p.n)] || []).push(l);
+        [p.j, p.t].forEach(function (k) { if (k) (DPERS[k] = DPERS[k] || []).push(l); });
+      });
+    });
+    DBASIS = n ? s / n : 0.1;
+    Object.keys(DLAEUFE).forEach(function (k) { DLAEUFE[k].sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
+  }
+  function dQuote(l) { var s = l.filter(function (x) { return x.pl === 1; }).length; return (s + DBASIS * 8) / (l.length + 8); }
+  function entschl(b, code) {
+    if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) return Promise.reject(new Error("format"));
+    var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
+    return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (k) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    }).then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct); }).then(function (plain) {
+      return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+    });
+  }
+  function deLaden(fertig) {
+    if (location.protocol === "file:" || !window.fetch) { deIndex(); fertig(); return; }
+    var code = null; try { code = sessionStorage.getItem("pr-z") || localStorage.getItem("pr-zugang"); } catch (e) {}
+    fetch((code ? "inhalt/de.bin" : "inhalt/de.json") + "?t=" + Date.now(), { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("http"); return code ? r.arrayBuffer() : r.text(); })
+      .then(function (x) { return code ? entschl(new Uint8Array(x), code) : x; })
+      .then(function (t) { var d = JSON.parse(t); if (!DE || d.stand >= DE.stand) DE = d; })
+      .catch(function () {}).then(function () { deIndex(); fertig(); });
+  }
+  function deBewerte(r) {
+    var feld = r.p.filter(function (p) { return !p.st; });
+    var eff = feld.map(function (p) { return p.gag != null && p.kg ? p.gag - (p.kg - (p.erl || 0)) + (p.erl || 0) : null; });
+    var da = eff.filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
+    var med = da.length ? da[Math.floor(da.length / 2)] : 0;
+    var markt = feld.map(function (p) { return p.q ? 1 / p.q : null; }), da_ = markt.filter(function (x) { return x; });
+    var hatMarkt = da_.length >= Math.max(2, feld.length / 2); // nur wenn genug Quoten da sind
+    var mMin = da_.length ? Math.min.apply(null, da_) * 0.8 : 0;
+    markt = markt.map(function (x) { return x || mMin; });
+    var ms = markt.reduce(function (s, x) { return s + x; }, 0);
+    var res = feld.map(function (p, i) {
+      var h = vorher(DLAEUFE[dKey(p.n)], r.d), neu = h.slice(-3).reverse();
+      var sForm = 5;
+      if (neu.length) { var w = [0.5, 0.3, 0.2], sw = 0, sv = 0; neu.forEach(function (x, k) { sw += w[k]; sv += w[k] * platzPunkte(x.pl); }); sForm = sv / sw; }
+      var qj = dQuote(vorher(DPERS[p.j], r.d)), qt = dQuote(vorher(DPERS[p.t], r.d));
+      var e = eff[i] != null ? eff[i] : med - 2;
+      var s = (e - med) / 2.5 + (sForm - 5) * 0.35 + ((qj + qt) / 2 / DBASIS - 1) * 0.8;
+      return { p: p, s: s, form: h.slice(-6), eff: eff[i], markt: hatMarkt ? (markt[i] || 0.002) / ms : null };
+    });
+    var ex = res.map(function (x) { return Math.exp(x.s); }), se = ex.reduce(function (a, b) { return a + b; }, 0);
+    var a = hatMarkt ? CFG.alpha / 100 : 1;
+    var mix = res.map(function (x, i) { x.pModell = ex[i] / se; return Math.pow(x.pModell, a) * Math.pow(x.markt || 1 / res.length, 1 - a); });
+    var sm = mix.reduce(function (s, x) { return s + x; }, 0);
+    res.forEach(function (x, i) { x.pSieg = mix[i] / sm; });
+    platzWkt(res);
+    var ord = res.slice().sort(function (x, y) { return x.erw - y.erw; });
+    ord.forEach(function (x, i) { x.rang = i + 1; });
+    return { res: res, ord: ord, n: res.length, marktArt: hatMarkt ? "Quote" : null };
+  }
+  function nrB(nr) { return '<b class="nr">' + (nr || "?") + "</b>"; }
+  function bisStart(r) {
+    if (r.d !== heuteISO() || !r.z || r.erg) return "";
+    var t = r.z.split(":"), jetzt = new Date(), st = new Date(); st.setHours(+t[0], +t[1], 0, 0);
+    var min = Math.round((st - jetzt) / 60000);
+    return min > 0 ? ' <span class="pill pA">in ' + (min >= 60 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min + " min") + "</span>" : ' <span class="pill pX">läuft / gelaufen</span>';
+  }
+  function aktuellListe() {
+    var land = $("aLand").value, zr = $("aZeit").value, st = $("aStadt").value, h = heuteISO(), m = heuteISO(1);
+    function passt(r) {
+      if (zr === "heute") return r.d === h;
+      if (zr === "morgen") return r.d === m;
+      if (zr === "kommend") return r.d >= h;
+      return r.d < h && r.d >= heuteISO(-7);
+    }
+    var tr = land === "de" ? [] : R.filter(function (r) { return passt(r) && (!st || "tr:" + r.b === st); }).map(function (r) { return { land: "tr", r: r, b: BAHN_NAME[r.b] || r.bn, k: "tr:" + r.b }; });
+    var de = land === "tr" || !DE ? [] : DE.rennen.filter(function (r) { return passt(r) && (!st || "de:" + r.b === st); }).map(function (r) { return { land: "de", r: r, b: r.bahn, k: "de:" + r.b }; });
+    return tr.concat(de).sort(function (x, y) { return (x.r.d + (x.r.z || "")).localeCompare(y.r.d + (y.r.z || "")) || x.b.localeCompare(y.b); });
+  }
+  function aktuellInit() {
+    $("aLand").onchange = $("aZeit").onchange = $("aStadt").onchange = function () { aktuellZeigen(); };
+    $("aNeu").onclick = function () { $("aOut").innerHTML = '<div class="card muted">Lade …</div>'; deLaden(aktuellZeigen); };
+    var h = heuteISO();
+    function gibt(f) { return R.some(f) || (DE && DE.rennen.some(f)); }
+    $("aZeit").value = gibt(function (r) { return r.d === h; }) ? "heute" : gibt(function (r) { return r.d >= h; }) ? "kommend" : "zuletzt";
+    setInterval(function () { if (aktiv === "aktuell") deLaden(aktuellZeigen); }, 15 * 60000);
+    deLaden(aktuellZeigen);
+  }
+  function aktuellZeigen() {
+    // Städte-Auswahl passend zu Land und Zeitraum
+    var alt = $("aStadt").value, land = $("aLand").value; $("aStadt").value = "";
+    var alle = aktuellListe(), cnt = {}, namen = {};
+    alle.forEach(function (x) { cnt[x.k] = (cnt[x.k] || 0) + 1; namen[x.k] = (x.land === "tr" ? "🇹🇷 " : "🇩🇪 ") + x.b; });
+    opt($("aStadt"), [["", "Alle Städte"]].concat(Object.keys(cnt).sort().map(function (k) { return [k, namen[k] + " (" + cnt[k] + ")"]; })), cnt[alt] ? alt : "");
+    var liste = aktuellListe(), html = "";
+    $("aInfo").innerHTML = "<span>" + (DE ? "Deutschland: Stand " + esc(DE.stand) + " (deutscher-galopp.de, automatisch alle 3 Stunden)" : "Deutschland: noch keine Daten geladen") +
+      "</span><br><span>Türkei: Stand " + esc(D.stand) + " (TJK-Dateien, mit hochladen.ps1)</span>";
+    if (!liste.length) {
+      html = '<div class="card"><p>Für diese Auswahl gibt es keine Rennen.</p>' + (land !== "de" ? "<p>Türkei: Tagesprogramm (CSV) bei TJK herunterladen und hochladen.ps1 starten.</p>" : "") +
+        (land !== "tr" ? "<p>Deutschland: Die Daten kommen automatisch, sobald Starterlisten veröffentlicht sind.</p>" : "") + "</div>";
+    }
+    var letzte = null;
+    liste.forEach(function (x) {
+      var r = x.r, kopf = x.k + r.d;
+      if (kopf !== letzte) { html += "<h2>" + (x.land === "tr" ? "🇹🇷 " : "🇩🇪 ") + esc(x.b) + " · " + wtag(r.d) + " " + fmtD(r.d) + "</h2>"; letzte = kopf; }
+      var e = x.land === "tr" ? bewerte(r) : deBewerte(r), n = Math.min(5, e.n);
+      var tipp = e.ord.slice(0, n).map(function (y) { return nrB(y.p.nr) + esc(y.p.n); }).join(" · ");
+      var erg = r.erg ? r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, b) { return a.pl - b.pl; }) : [];
+      var titel = x.land === "tr" ? (r.nr || "") + ". Koşu" : "Rennen " + (r.nr || "");
+      html += '<div class="race"><div class="rh"><b>' + esc(r.z || "") + " · " + titel + "</b>" + bisStart(r) + (x.land === "de" && r.name ? "<span>" + esc(r.name) + "</span>" : "") +
+        "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m" + (r.boden ? " · " + esc(r.boden) : "") + "</span><span>" + e.n + " Starter</span>" +
+        (x.land === "tr" ? '<a href="#" data-b="' + esc(r.b) + '" data-d="' + r.d + '" class="small">Details &amp; alle Plätze</a>' : (r.src ? '<a href="' + esc(r.src) + '" target="_blank" rel="noopener" class="small">Quelle</a>' : "")) +
+        '</div><div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (erg.length ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + erg.map(function (p) { return nrB(p.nr); }).join("") : "") + "</div>";
+      var kopfZ = [["Rang"], ["Nr"], ["Pferd", "l"], ["Box"], [x.land === "tr" ? "HP" : "GAG"], ["Kg"], ["Jockey", "l"], ["Trainer", "l"], ["Form", "l"], [x.land === "tr" ? "Markt" : "Quote"], ["Sieg %"], ["P1"], ["P2"], ["P3"], ["Ø Platz"]].concat(r.erg ? [["Ist"]] : []);
+      var zeilen = (r.erg ? e.res.slice().sort(function (a, b) { return (a.p.pl || 99) - (b.p.pl || 99); }) : e.ord).map(function (y) {
+        var p = y.p, form;
+        if (x.land === "tr") form = formHtml(p, r);
+        else form = y.form.length ? '<span class="form">' + y.form.map(function (l) { return '<span class="fX" title="' + fmtD(l.d) + " " + esc(l.b) + '">' + (l.pl >= 10 ? 0 : l.pl) + "</span>"; }).join("") + "</span>" : '<span class="muted">–</span>';
+        var pp = [0, 1, 2].map(function (k) { return td(y.pPos[k] != null ? heat(y.pPos[k]) : "–", (y.pPos[k] || 0).toFixed(4), "heat"); }).join("");
+        return '<tr class="' + (p.pl === 1 ? "win" : "") + '">' + td(y.rang) + td("<b>" + (p.nr || "") + "</b>", p.nr) +
+          td(esc(p.n) + (p.ausr ? ' <span class="muted small">' + esc(p.ausr) + "</span>" : ""), null, "l") + td(p.box || "–", p.box || 99) +
+          td(x.land === "tr" ? (p.hp || "–") : (p.gag || "–")) + td((p.kg || "–") + (p.erl ? ' <span class="muted small">(−' + p.erl + ")</span>" : "")) +
+          td(esc(x.land === "tr" ? name(p.j) : (p.j || "–")), null, "l") + td(esc(x.land === "tr" ? name(p.t) : (p.t || "–")), null, "l") + td(form, null, "l") +
+          td(x.land === "tr" ? (y.markt != null ? pct(y.markt, 0) : "–") : (p.q ? String(p.q).replace(".", ",") : "–"), x.land === "tr" ? (y.markt || 0) : (p.q || 999)) +
+          td('<span class="bar"><span style="width:' + Math.round(Math.min(1, y.pSieg * 2) * 100) + '%"></span></span>' + pct(y.pSieg), y.pSieg.toFixed(4)) + pp + td(y.erw.toFixed(1)) +
+          (r.erg ? td(p.pl ? "<b>" + p.pl + "</b>" : (p.st ? "NS" : "–"), p.pl || 99) : "") + "</tr>";
+      });
+      html += '<div class="tablewrap">' + tabelle(kopfZ, zeilen) + "</div></div>";
+    });
+    if (liste.some(function (x) { return x.land === "de"; }))
+      html += '<p class="hint">Deutschland: einfache Einschätzung aus GAG minus Gewicht (in kg), Form aus unseren gesammelten deutschen Ergebnissen sowie Jockey- und Trainerquote; wenn Quoten da sind, werden sie wie in der Türkei mit dem Modell gemischt (Regler „Modell ↔ Markt“). Je länger die Seite Ergebnisse sammelt, desto besser wird die Form-Bewertung.</p>';
+    $("aOut").innerHTML = html;
+    $("aOut").querySelectorAll("table").forEach(sortierbar);
+    $("aOut").querySelectorAll("a[data-b]").forEach(function (a) {
+      a.onclick = function (ev) {
+        ev.preventDefault();
+        stadtOptionen($("rStadt"), true, a.dataset.b);
+        opt($("rTag"), tageFuer(a.dataset.b).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), a.dataset.d);
+        zeigeRenntag(); zeigeTab("renntage");
+      };
+    });
+  }
+
   // ------------------------------------------------------------------ Anleitung
   function hilfe() {
     var A = window.ANLEITUNG || {};
@@ -491,12 +641,13 @@
       if (t === "bahnen") bahnenZeigen();
       if (t === "rueck") rueckInit();
       if (t === "hilfe") hilfe();
+      if (t === "aktuell") aktuellInit();
     }
     if (t === "rueck") rueckZeigen();
     if (t === "kupon") zeigeKupon();
     try { history.replaceState(null, "", "#" + t); } catch (e) {}
   }
-  function allesNeu() { zeigeRenntag(); if (init.kupon) zeigeKupon(); if (aktiv === "rueck") rueckZeigen(); }
+  function allesNeu() { zeigeRenntag(); if (init.kupon) zeigeKupon(); if (aktiv === "rueck") rueckZeigen(); if (init.aktuell) aktuellZeigen(); }
   document.querySelectorAll("#nav button").forEach(function (b) { b.onclick = function () { zeigeTab(b.dataset.t); }; });
   var tageAlle = tageFuer(""), mitProg = R.filter(function (r) { return r.prog; }).length;
   $("stand").textContent = ({

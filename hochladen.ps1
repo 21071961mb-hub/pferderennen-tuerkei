@@ -28,6 +28,9 @@ python scripts\import_tjk.py
 python scripts\pruefen.py
 if ($LASTEXITCODE -ne 0) { Write-Host "Prüfung mit Fehlern, nichts hochgeladen."; Read-Host "Enter zum Schließen"; exit 1 }
 
+# Neuesten Stand von GitHub holen (dort kommt alle 3 Stunden Deutschland dazu)
+git pull --rebase
+
 # 3. Zugangscode (wird nur auf diesem PC in zugangscode.txt gespeichert, nie hochgeladen)
 $codeDatei = Join-Path $repo "zugangscode.txt"
 if (-not (Test-Path $codeDatei)) {
@@ -44,9 +47,9 @@ if ($ok -ne 0) { Write-Host "Seite konnte nicht gebaut werden."; Read-Host "Ente
 python scripts\seite_bauen.py | Out-Null
 
 # 4. Hochladen (nur der Ordner online)
-git pull --rebase
 git add online
 git commit -m "Türkei-Seite aktualisiert"
+git pull --rebase
 git push
 Write-Host ""
 Write-Host "Fertig. Die Seite ist in 1-2 Minuten online."

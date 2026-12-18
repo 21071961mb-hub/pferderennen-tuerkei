@@ -1,0 +1,66 @@
+# Aktuelle Rennen Deutschland: alle 3 Stunden Starterlisten und Ergebnisse von deutscher-galopp.de holen,
+# mit dem Zugangscode verschlüsseln (online/inhalt/de.bin) und die Seite neu veröffentlichen.
+# Braucht das Repository-Secret SEITEN_CODE (gleicher Code wie in zugangscode.txt auf dem PC).
+# Ohne Secret passiert nichts. Von tjk.org wird nichts geladen.
+name: Aktuelle Rennen Deutschland
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  aktualisieren:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      SEITEN_CODE: ${{ secrets.SEITEN_CODE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret vorhanden?
+        id: code
+        run: |
+          if [ -z "$SEITEN_CODE" ]; then echo "::notice::Kein Secret SEITEN_CODE – übersprungen."; echo "ok=0" >> "$GITHUB_OUTPUT"; else echo "ok=1" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/setup-python@v5
+        if: steps.code.outputs.ok == '1'
+        with:
+          python-version: "3.12"
+      - name: Deutschland holen
+        if: steps.code.outputs.ok == '1'
+        run: |
+          pip install --quiet requests beautifulsoup4 cryptography
+          python scripts/de_aktuell.py --bin online/inhalt/de.bin
+      - name: Speichern
+        if: steps.code.outputs.ok == '1'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
+          git add online/inhalt/de.bin
+          git diff --cached --quiet && exit 0
+          git commit -m "Aktuelle Rennen Deutschland"
+          git pull --rebase && git push
+      - name: Nur verschlüsselte Seite veröffentlichen
+        if: steps.code.outputs.ok == '1'
+        run: |
+          test -f online/inhalt/seite.bin || { echo "::error::online/ enthält noch keine Seite (erst hochladen.ps1 auf dem PC starten)"; exit 1; }
+          if grep -q "window.DATEN" online/index.html; then echo "::error::online/index.html ist unverschlüsselt"; exit 1; fi
+      - uses: actions/configure-pages@v5
+        if: steps.code.outputs.ok == '1'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.code.outputs.ok == '1'
+        with:
+          path: online
+      - id: deploy
+        if: steps.code.outputs.ok == '1'
+        uses: actions/deploy-pages@v4

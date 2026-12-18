@@ -1,0 +1,422 @@
+"""Aktuelle Rennen Deutschland von deutscher-galopp.de holen (Starterlisten der nächsten Tage + Ergebnisse).
+
+  python scripts/de_aktuell.py                      # -> daten/DE/aktuell.json (für die lokale Ansicht)
+  SEITEN_CODE=... python scripts/de_aktuell.py --bin online/inhalt/de.bin   # verschlüsselt für die Online-Seite
+
+Regeln: Die robots.txt von deutscher-galopp.de erlaubt die Renntag- und Rennseiten (gesperrt sind nur
+Suchparameter und die PDF-Rennberichte). Wir laden langsam (eine Seite alle 3 Sekunden), nur die
+Renntage der nächsten Tage und die gerade gelaufenen Rennen. Fertige Ergebnisse werden nicht noch
+einmal geladen, sondern aus der letzten Datei übernommen (Archiv für Form, Jockey- und Trainerquoten).
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import gzip
+import json
+import os
+import re
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+BASIS = "https://www.deutscher-galopp.de"
+UEBERSICHT = BASIS + "/gr/renntage/"
+PAUSE = 3.0
+TAGE_VORAUS = 7
+TAGE_ZURUECK = 4          # gelaufene Renntage, deren Ergebnisse geholt werden
+ARCHIV_TAGE = 730         # so lange bleiben Ergebnisse im Archiv
+UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
+
+_letzter = [0.0]
+
+
+def holen(url: str) -> str:
+    import requests
+    warte = PAUSE - (time.time() - _letzter[0])
+    if warte > 0:
+        time.sleep(warte)
+    for versuch in range(3):
+        try:
+            r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "de-DE,de"}, timeout=30)
+            _letzter[0] = time.time()
+            if r.status_code == 200:
+                r.encoding = r.apparent_encoding if not r.encoding or r.encoding.lower() == "iso-8859-1" else r.encoding
+                return r.text
+            if r.status_code in (403, 404):
+                raise RuntimeError(f"HTTP {r.status_code}: {url}")
+        except RuntimeError:
+            raise
+        except Exception as e:  # Netzwerkfehler -> nochmal versuchen
+            print("  Fehler:", e)
+        time.sleep(PAUSE * (versuch + 2))
+    raise RuntimeError("nicht erreichbar: " + url)
+
+
+# ------------------------------------------------------------------ Hilfen zum Lesen
+def text(el) -> str:
+    return re.sub(r"\s+", " ", el.get_text(" ", strip=True)).strip() if el is not None else ""
+
+
+def zahl(s: str | None) -> float | None:
+    if not s:
+        return None
+    m = re.search(r"-?\d[\d.]*(?:,\d+)?", s)
+    if not m:
+        return None
+    t = m.group(0)
+    t = t.replace(".", "").replace(",", ".") if "," in t or re.fullmatch(r"\d{1,3}(\.\d{3})+", t) else t
+    try:
+        return float(t)
+    except ValueError:
+        return None
+
+
+def ganz(x):
+    return int(x) if x is not None and float(x).is_integer() else x
+
+
+_BRUECHE = {"1/4": 0.25, "1/2": 0.5, "3/4": 0.75, "¼": 0.25, "½": 0.5, "¾": 0.75}
+_WOERTER = {"kopf": 0.2, "k.kopf": 0.1, "kurzer kopf": 0.1, "hals": 0.3, "nase": 0.05, "leicht": None,
+            "sicher": None, "überlegen": None, "totes rennen": 0.0, "weit": 20.0}
+
+
+def laengen(s: str) -> float | None:
+    """'3 3/4 Längen' -> 3.75; 'Kopf' -> 0.2; 'leicht' (Sieger) -> None."""
+    t = (s or "").strip().lower()
+    if not t:
+        return None
+    for w, v in _WOERTER.items():
+        if t.startswith(w):
+            return v
+    m = re.match(r"(?:(\d+)\s*)?(1/4|1/2|3/4|¼|½|¾)", t)
+    if m:
+        return (float(m.group(1)) if m.group(1) else 0.0) + _BRUECHE[m.group(2)]
+    m = re.match(r"(\d+(?:[.,]\d+)?)", t)
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def iso(datum_de: str) -> str:
+    t, m, j = datum_de.split(".")
+    j = ("20" + j) if len(j) == 2 else j
+    return f"{j}-{int(m):02d}-{int(t):02d}"
+
+
+def slug(s: str) -> str:
+    s = s.lower().replace("ü", "ue").replace("ö", "oe").replace("ä", "ae").replace("ß", "ss")
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+# ------------------------------------------------------------------ Seiten lesen
+def lies_uebersicht(html: str) -> list[dict]:
+    """Renntage (kommende und gelaufene) aus /gr/renntage/."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    tage: dict[tuple, dict] = {}
+    for a in soup.find_all("a", href=True):
+        m = re.search(r"/gr/renntage/(\d+)/?\?d=(\d{8})", a["href"])
+        if not m:
+            continue
+        d = m.group(2)
+        datum = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        t = text(a)
+        ort = re.sub(r"\d{1,2}\.\d{1,2}\.(\d{2,4})?", " ", t)
+        ort = re.split(r"\d", ort)[0].strip(" ,-·|") or None
+        tage.setdefault((m.group(1), datum), {"id": m.group(1), "d": datum, "ort": ort})
+    # gelaufene Renntage erscheinen nur über ihre Rennlinks (s=R)
+    for a in soup.find_all("a", href=True):
+        m = re.search(r"rennen\.php\?id=(\d+)&(?:amp;)?d=(\d{8})&(?:amp;)?s=R", a["href"])
+        if not m:
+            continue
+        d = m.group(2)
+        datum = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        key = ("R" + datum, datum)
+        eintrag = tage.setdefault(key, {"id": None, "d": datum, "ort": None, "rennen": []})
+        if m.group(1) not in eintrag.setdefault("rennen", []):
+            eintrag["rennen"].append(m.group(1))
+    return sorted(tage.values(), key=lambda x: x["d"])
+
+
+def lies_renntag(html: str) -> list[dict]:
+    """Rennen eines Renntags: id, Nr, Zeit, Name, Seite (S = Starter, R = Ergebnis)."""
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    out, gesehen = [], set()
+    for a in soup.find_all("a", href=True):
+        m = re.search(r"rennen\.php\?id=(\d+)&(?:amp;)?d=(\d{8})&(?:amp;)?s=([A-Z])", a["href"])
+        if not m or m.group(1) in gesehen:
+            continue
+        gesehen.add(m.group(1))
+        zeile = a.find_parent("tr") or a.find_parent("li") or a.parent
+        zt = text(zeile)
+        zeit = re.search(r"\b(\d{1,2}:\d{2})\b", zt)
+        nr = re.match(r"\s*(\d{1,2})\b", zt)
+        out.append({"id": m.group(1), "datum": m.group(2), "s": m.group(3), "nr": int(nr.group(1)) if nr else None,
+                    "z": zeit.group(1) if zeit else None, "name": a.get("title") or text(a)})
+    for i, r in enumerate(out, 1):
+        if r["nr"] is None or r["nr"] > 20:
+            r["nr"] = i
+    return out
+
+
+_SPALTEN = {
+    "pl": ("pl", "platz"), "n": ("name", "pferd"), "nr": ("nr",), "gag": ("gag",), "box": ("box",),
+    "a": ("alter",), "o": ("besitzer",), "t": ("trainer",), "j": ("reiter", "jockey"), "kg": ("gew", "gewicht"),
+    "q": ("quote",), "ab": ("abstand",), "gw": ("gewinn",),
+}
+
+
+def _spalte(kopf: str) -> str | None:
+    k = re.sub(r"[^a-zäöü]", "", kopf.lower())
+    for key, namen in _SPALTEN.items():
+        if any(k == n or (len(n) > 3 and k.startswith(n)) for n in namen):
+            return key
+    return None
+
+
+_KUERZEL = r"\b(Am\.|Sb\.|Skl\.|Ohr\.|Blk\.|Bl\.|Sch\.|Zk\.|Vis\.|Zungenband|Ohrenkappe)"
+
+
+def lies_rennen(html: str) -> dict:
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    for s in soup(["script", "style", "noscript"]):
+        s.decompose()
+    ganz_text = soup.get_text("\n", strip=True)
+    flach = re.sub(r"\s+", " ", ganz_text)
+    r: dict = {}
+    h = soup.find("h1") or soup.find("h2")
+    kopf = text(h)
+    if " - " in kopf:
+        r["bahn"], r["name"] = kopf.split(" - ", 1)
+        r["name"] = re.split(r"\d{1,2}\.\d{1,2}\.\d{4}", r["name"])[0].strip()
+    m = re.search(r"(\d{1,2}\.\d{1,2}\.\d{4}),?\s+(\d{1,2}:\d{2})", flach)
+    if m:
+        r["d"], r["z"] = iso(m.group(1)), m.group(2)
+    # Zeile "Ausgleich IV, 1.200 m, 6.000 €, Boden: Sand (nass)"
+    for zeile in ganz_text.split("\n"):
+        teile = [t.strip() for t in zeile.split(",")]
+        if len(teile) >= 3 and re.search(r"\d[\d.]*\s?m\b", zeile) and ("€" in zeile or "Boden" in zeile) and len(zeile) < 160:
+            if not re.search(r"\d", teile[0]) and " - " not in teile[0]:
+                r.setdefault("kat", teile[0])
+            break
+    m = re.search(r"(\d{1}\.\d{3}|\d{3,4})\s?m\b", flach)
+    if m:
+        r["dist"] = int(m.group(1).replace(".", ""))
+    m = re.search(r"(\d{1,3}(?:\.\d{3})+|\d{3,6})\s?€", flach)
+    if m:
+        r["preis"] = int(m.group(1).replace(".", ""))
+    m = re.search(r"Boden:\s*([A-Za-zÄÖÜäöüß ()/\-]+?)(?=\s*(?:Für|Status|Grundgewicht|\d|$|Einsatz|Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag))", flach)
+    if m:
+        r["boden"] = m.group(1).strip()
+    m = re.search(r"Status:\s*([A-ZÄÖÜa-zäöüß]+(?: Starterfeld| Starterangabe)?)", flach)
+    if m:
+        r["status"] = m.group(1).strip()
+    m = re.search(r"ZEIT DES RENNENS:\s*([\d:,.]+)", flach)
+    if m:
+        z = m.group(1).replace(",", ".")
+        teile = z.split(":")
+        try:
+            r["zeit_s"] = round(sum(float(x) * 60 ** i for i, x in enumerate(reversed(teile))), 2)
+        except ValueError:
+            pass
+    m = re.search(r"NICHTSTARTER:\s*([^A-Z]{0,200}?)(?=\s+[A-ZÄÖÜ]{4,}|$)", flach)
+    if m and m.group(1).strip(" -:"):
+        r["ns_text"] = m.group(1).strip()
+
+    # Tabelle mit Pferden: die erste, deren Kopf "Name" und "Trainer"/"Reiter" enthält
+    pferde = []
+    for tab in soup.find_all("table"):
+        kopf_zellen = tab.find_all("th")
+        if not kopf_zellen:
+            erste = tab.find("tr")
+            kopf_zellen = erste.find_all(["td", "th"]) if erste else []
+        spalten = [_spalte(text(c)) for c in kopf_zellen]
+        if "n" not in spalten or not ({"t", "j"} & set(spalten)):
+            continue
+        for tr in tab.find_all("tr"):
+            zellen = tr.find_all("td")
+            if len(zellen) < len([s for s in spalten if s]) - 1 or not zellen:
+                continue
+            p: dict = {}
+            for sp, zelle in zip(spalten, zellen):
+                if not sp:
+                    continue
+                t = text(zelle)
+                if sp == "n":
+                    ausr = re.findall(_KUERZEL, t)
+                    name = re.sub(_KUERZEL, "", t)
+                    name = re.split(r"\s{2,}| \| ", name)[0].strip(" -")
+                    if not name:
+                        break
+                    p["n"] = name
+                    if ausr:
+                        p["ausr"] = " ".join(ausr)
+                elif sp == "kg":
+                    p["kg"] = zahl(t)
+                    m = re.search(r"Erl\.?\s*([\d,]+)", t)
+                    if m:
+                        p["erl"] = zahl(m.group(1))
+                elif sp in ("nr", "box", "a", "pl"):
+                    v = zahl(t)
+                    if v is not None:
+                        p[sp] = int(v)
+                    elif sp == "pl" and t:
+                        p["st"] = t
+                elif sp in ("gag", "q", "gw"):
+                    v = zahl(t)
+                    if v is not None:
+                        p[sp] = v
+                elif sp == "ab":
+                    if t:
+                        p["abt"] = t
+                        v = laengen(t)
+                        if v is not None:
+                            p["ab"] = v
+                else:
+                    if sp == "j" and re.search(r"\bErl\.?$", t):
+                        t = re.sub(r"\s*\bErl\.?$", "", t)
+                    if t and t != "-":
+                        p[sp] = t
+            if p.get("n"):
+                pferde.append({k: ganz(v) if isinstance(v, float) else v for k, v in p.items() if v not in (None, "")})
+        if pferde:
+            break
+    r["p"] = pferde
+    r["erg"] = 1 if any("pl" in p for p in pferde) else 0
+    return r
+
+
+# ------------------------------------------------------------------ Verschlüsselung (wie seite_bauen.py)
+RUNDEN = 600_000
+
+
+def verschluesseln(text_: str, code: str) -> bytes:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
+    return b"FB1" + salt + iv + AESGCM(key).encrypt(iv, gzip.compress(text_.encode("utf-8"), 9), None)
+
+
+def entschluesseln(daten: bytes, code: str) -> str:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+    assert daten[:3] == b"FB1"
+    salt, iv, ct = daten[3:19], daten[19:31], daten[31:]
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
+    return gzip.decompress(AESGCM(key).decrypt(iv, ct, None)).decode("utf-8")
+
+
+def alte_daten(pfad_json: Path, pfad_bin: Path | None, code: str) -> dict:
+    try:
+        if pfad_bin and pfad_bin.exists() and code:
+            return json.loads(entschluesseln(pfad_bin.read_bytes(), code))
+        if pfad_json.exists():
+            return json.loads(pfad_json.read_text(encoding="utf-8"))
+    except Exception as e:
+        print("Alte Daten nicht lesbar (fange neu an):", e)
+    return {"rennen": []}
+
+
+# ------------------------------------------------------------------ Ablauf
+def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
+    alt_r = {r["id"]: r for r in alt.get("rennen", [])}
+    neu: dict[str, dict] = {}
+    # Archiv: fertige Ergebnisse übernehmen
+    grenze = (heute - dt.timedelta(days=ARCHIV_TAGE)).isoformat()
+    for rid, r in alt_r.items():
+        if r.get("erg") and r.get("d", "") >= grenze:
+            neu[rid] = r
+
+    print("Übersicht:", UEBERSICHT)
+    tage = lies_uebersicht(holen(UEBERSICHT))
+    von, bis = (heute - dt.timedelta(days=TAGE_ZURUECK)).isoformat(), (heute + dt.timedelta(days=TAGE_VORAUS)).isoformat()
+    fehler = 0
+    for tag in tage:
+        if not (von <= tag["d"] <= bis):
+            continue
+        if tag.get("id"):
+            url = f"{BASIS}/gr/renntage/{tag['id']}/?d={tag['d'].replace('-', '')}"
+            print("Renntag:", tag["d"], tag.get("ort") or "", url)
+            try:
+                liste = lies_renntag(holen(url))
+            except Exception as e:
+                print("  übersprungen:", e); fehler += 1; continue
+        else:
+            liste = [{"id": i, "datum": tag["d"].replace("-", ""), "s": "R", "nr": None, "z": None, "name": None}
+                     for i in tag.get("rennen", [])]
+        for eintrag in liste:
+            rid = "DE-" + eintrag["id"]
+            if rid in neu and neu[rid].get("erg"):
+                continue  # Ergebnis schon da
+            seite = eintrag["s"]
+            # heutiges Rennen, Start ist vorbei -> Ergebnis versuchen
+            if seite == "S" and tag["d"] == heute.isoformat() and eintrag.get("z"):
+                hh, mm = map(int, eintrag["z"].split(":"))
+                if jetzt >= dt.datetime.combine(heute, dt.time(hh, mm)) + dt.timedelta(minutes=20):
+                    seite = "R"
+            if seite == "S" and tag["d"] < heute.isoformat():
+                seite = "R"
+            url = f"{BASIS}/gr/renntage/rennen.php?id={eintrag['id']}&d={eintrag['datum']}&s={seite}"
+            try:
+                r = lies_rennen(holen(url))
+                if seite == "R" and not r["p"]:
+                    r = lies_rennen(holen(url[:-1] + "S"))
+            except Exception as e:
+                print("  Rennen übersprungen:", url, e); fehler += 1; continue
+            r["id"], r["src"] = rid, url
+            r.setdefault("d", tag["d"])
+            r.setdefault("z", eintrag.get("z"))
+            r["nr"] = eintrag.get("nr") or r.get("nr")
+            if not r.get("name"):
+                r["name"] = eintrag.get("name")
+            r["bahn"] = (r.get("bahn") or tag.get("ort") or "?").strip()
+            r["b"] = slug(r["bahn"])
+            neu[rid] = {k: v for k, v in r.items() if v not in (None, "", [])} | {"p": r["p"]}
+            print(f"  {r['d']} {r.get('z')} {r['bahn']} R{r.get('nr')}: {len(r['p'])} Pferde{' (Ergebnis)' if r['erg'] else ''}")
+    rennen = sorted(neu.values(), key=lambda r: (r.get("d", ""), r.get("b", ""), r.get("z") or "", r.get("nr") or 0))
+    return {"stand": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "quelle": "deutscher-galopp.de",
+            "rennen": rennen, "fehler": fehler}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--json", default=str(ROOT / "daten" / "DE" / "aktuell.json"))
+    ap.add_argument("--bin", default=None, help="verschlüsselte Ausgabe (braucht SEITEN_CODE)")
+    a = ap.parse_args()
+    code = os.environ.get("SEITEN_CODE", "")
+    pfad_json, pfad_bin = Path(a.json), Path(a.bin) if a.bin else None
+    if pfad_bin and not code:
+        print("Kein SEITEN_CODE – die verschlüsselte Datei wird nicht geschrieben.")
+        return 0
+    try:
+        import zoneinfo
+        jetzt = dt.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).replace(tzinfo=None)
+    except Exception:
+        jetzt = dt.datetime.utcnow() + dt.timedelta(hours=1)
+    daten = sammeln(alte_daten(pfad_json, pfad_bin, code), jetzt.date(), jetzt)
+    kommend = [r for r in daten["rennen"] if r.get("d", "") >= jetzt.date().isoformat()]
+    print(f"Fertig: {len(daten['rennen'])} Rennen gesamt, {len(kommend)} heute/kommend, {daten['fehler']} Fehler")
+    if not daten["rennen"]:
+        print("Keine Rennen gelesen – vermutlich hat sich die Seite geändert. Nichts überschrieben.")
+        return 1
+    txt = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
+    if pfad_bin:
+        pfad_bin.parent.mkdir(parents=True, exist_ok=True)
+        pfad_bin.write_bytes(verschluesseln(txt, code))
+        print("Geschrieben:", pfad_bin)
+    else:
+        pfad_json.parent.mkdir(parents=True, exist_ok=True)
+        pfad_json.write_text(txt, encoding="utf-8")
+        print("Geschrieben:", pfad_json)
+    return 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())

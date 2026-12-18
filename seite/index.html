@@ -67,10 +67,11 @@
 <body>
 <header>
   <div id="sprachen" class="spr"></div>
-  <h1>🐎 Pferderennen-Statistik · Türkei</h1>
+  <h1>🐎 Pferderennen-Statistik · Türkei &amp; Deutschland</h1>
   <p id="stand"></p>
 </header>
 <nav id="nav">
+  <button data-t="aktuell">Aktuelle Rennen</button>
   <button data-t="renntage" class="on">Renntage &amp; Prognose</button>
   <button data-t="kupon">Kupon-Helfer</button>
   <button data-t="pferde">Pferde</button>
@@ -97,6 +98,19 @@
       </details>
     </div>
     <div id="rListe"></div>
+  </section>
+
+  <section id="t-aktuell" class="sec-hidden">
+    <div class="card">
+      <div class="row">
+        <label class="f">Land<select id="aLand"><option value="">Türkei und Deutschland</option><option value="tr">Türkei</option><option value="de">Deutschland</option></select></label>
+        <label class="f">Zeitraum<select id="aZeit"><option value="heute">Heute</option><option value="morgen">Morgen</option><option value="kommend">Alle kommenden</option><option value="zuletzt">Ergebnisse letzte 7 Tage</option></select></label>
+        <label class="f">Stadt<select id="aStadt"></select></label>
+        <button class="sec" id="aNeu">Neu laden</button>
+      </div>
+      <p class="hint" id="aInfo"></p>
+    </div>
+    <div id="aOut"></div>
   </section>
 
   <section id="t-kupon" class="sec-hidden">
@@ -147,6 +161,7 @@
 <script src="i18n.js"></script>
 <script src="anleitung.js"></script>
 <script src="daten.js"></script>
+<script src="de.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

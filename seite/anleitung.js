@@ -9,7 +9,14 @@ de: `
 <ul><li>Die Seite ist mit einem Zugangscode geschützt. Code eingeben, „Öffnen“ drücken. Mit „Auf diesem Gerät merken“ musst du ihn nur einmal eingeben.</li>
 <li>Den Code bekommst du von Boylu. Bitte nicht öffentlich weitergeben.</li></ul>
 
-<h3>2. Renntage &amp; Prognose</h3>
+<h3>2. Aktuelle Rennen (Türkei und Deutschland)</h3>
+<ul><li>Zeigt alle Rennen von heute, morgen oder allen kommenden Tagen auf einen Blick, nach Stadt sortiert. Oben wählst du Land, Zeitraum und Stadt (z. B. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
+<li>Für jedes Rennen: Startzeit (heute mit „in 25 min“), Kategorie, Distanz, Boden, die Prognose (wahrscheinlichste Reihenfolge) und eine Tabelle mit Siegchance und Platz 1–3. Nach dem Rennen erscheint der Einlauf.</li>
+<li><b>Türkei:</b> Die Rennen erscheinen, sobald Boylu das TJK-Tagesprogramm eingelesen hat (siehe Punkt 9). „Details &amp; alle Plätze“ öffnet das Rennen unter „Renntage &amp; Prognose“ mit der vollen Gagnant-Matrix.</li>
+<li><b>Deutschland:</b> kommt automatisch alle 3 Stunden von deutscher-galopp.de (Starterlisten der nächsten 7 Tage und Ergebnisse). Die Einschätzung ist einfacher als in der Türkei: GAG minus Gewicht, Form aus den gesammelten Ergebnissen, Jockey- und Trainerquote, dazu die Quote, wenn es eine gibt. Sie wird mit jeder Woche gesammelter Ergebnisse besser.</li>
+<li>„Neu laden“ holt den neuesten Stand, ohne die Seite neu zu öffnen. Bleibt die Seite offen, lädt sie alle 15 Minuten selbst nach.</li></ul>
+
+<h3>3. Renntage &amp; Prognose</h3>
 <ol><li>Oben <b>Stadt</b> und <b>Renntag</b> wählen (z. B. İstanbul, Sa 05.12.2026). „Alle Städte“ zeigt alle Bahnen dieses Tages.</li>
 <li>Jedes Rennen ist eine Karte: Nummer, Startzeit, Rennart, Distanz, Boden (Kum = Sand, Sentetik = Kunstbahn, Çim = Gras), Starterzahl und 1. Preis.</li>
 <li>Die Zeile <b>Prognose</b> zeigt die wahrscheinlichste Reihenfolge. Ist das Rennen gelaufen, steht daneben der <b>Einlauf</b>.</li></ol>
@@ -26,32 +33,33 @@ de: `
 <tr><td>Ist / Ganyan</td><td>Tatsächlicher Platz und Siegquote (nur bei gelaufenen Rennen)</td></tr></tbody></table>
 <p>Auf jede Spaltenüberschrift klicken, um zu sortieren.</p>
 
-<h3>3. Modell einstellen</h3>
+<h3>4. Modell einstellen</h3>
 <p>Unter „Modell einstellen“ kannst du die sechs Gewichte der Gagnant-Matrix verschieben: Form, Startbox, Speed, Boden &amp; Distanz, Jockey &amp; Trainer, Gewicht &amp; HP. „Modell ↔ Markt“ legt fest, wie stark die AGF-Quote zählt (100 % = nur Matrix). „Streuung“ klein = mutigere Tipps. „Standardwerte“ setzt alles zurück. Die Einstellung gilt nur auf deinem Gerät.</p>
 
-<h3>4. Kupon-Helfer (6'lı Ganyan)</h3>
+<h3>5. Kupon-Helfer (6'lı Ganyan)</h3>
 <ol><li>Stadt, Renntag und erstes Rennen wählen, Anzahl Ayaks (meist 6).</li>
 <li>„Abdeckung je Rennen“: Wie viel Siegchance pro Rennen abgedeckt sein soll (z. B. 70 %). „Max. Pferde“ begrenzt die Auswahl.</li>
 <li>Die Seite zeigt die Pferde je Ayak, die Zahl der Kombinationen, den Einsatz (Kombinationen × Preis) und die geschätzte Trefferchance. Bei gelaufenen Rennen siehst du ✅ oder ❌.</li></ol>
 
-<h3>5. Pferde, Jockeys, Trainer, Abstammung</h3>
+<h3>6. Pferde, Jockeys, Trainer, Abstammung</h3>
 <ul><li><b>Pferde:</b> Namen eintippen. Der Steckbrief zeigt alle Starts, Siege und Platzierungen je Boden und den nächsten Start.</li>
 <li><b>Jockeys / Trainer / Abstammung:</b> Ranglisten mit Siegquote, Top-3-Quote und Rendite (was 1 TL Ganyan auf jeden Start gebracht hätte). Filter nach Stadt, Boden und Mindest-Starts.</li></ul>
 
-<h3>6. Bahnen</h3>
+<h3>7. Bahnen</h3>
 <p>Je Bahn: Zahl der Renntage und Rennen, wie oft der Favorit gewinnt und die mittlere Siegquote. Darunter die <b>Startbox-Statistik</b>: Gewinnen innen oder außen mehr Pferde als erwartet?</p>
 
-<h3>7. Rückprüfung</h3>
+<h3>8. Rückprüfung</h3>
 <p>Für jedes gelaufene Rennen rechnet die Seite die Prognose nur mit dem, was vorher bekannt war, und vergleicht mit dem Ergebnis: Wie oft gewann unser Tipp 1, wie oft der Markt-Favorit, wie oft war der Sieger in unseren Top 3? Mit wenigen Rennen schwanken die Zahlen stark.</p>
 
-<h3>8. Neue Rennen auf die Seite bringen (für Boylu)</h3>
+<h3>9. Neue Rennen auf die Seite bringen (für Boylu)</h3>
 <p>TJK verbietet automatische Abrufe von tjk.org. Deshalb kommen die Daten aus Dateien, die du selbst herunterlädst:</p>
 <ol><li><b>Morgens vor dem Renntag:</b> tjk.org → <i>Günlük Yarış Programı</i> → Stadt wählen → <b>CSV</b> herunterladen. Für jede Stadt des Tages.</li>
 <li><b>Nach den Rennen:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> herunterladen.</li>
 <li>Am PC <code>hochladen.ps1</code> starten (Rechtsklick → „Mit PowerShell ausführen“). Es holt die Dateien aus dem Download-Ordner, liest sie ein, verschlüsselt die Seite und lädt sie hoch.</li>
 <li>Nach 1–2 Minuten ist die neue Seite online. Die TJK-Dateien bleiben auf deinem PC.</li></ol>
+<p><b>Deutschland (einmalig einrichten):</b> Bei GitHub im Repository → Settings → Secrets and variables → Actions → „New repository secret“, Name <code>SEITEN_CODE</code>, Wert = derselbe Zugangscode wie in <code>zugangscode.txt</code>. Danach holt GitHub die deutschen Rennen alle 3 Stunden selbst. Wenn du den Zugangscode änderst, auch dieses Secret ändern.</p>
 
-<h3>9. Was die Seite (noch) nicht kann</h3>
+<h3>10. Was die Seite (noch) nicht kann</h3>
 <ul><li>Laufstil und Tempo (Pace), Sektionalzeiten und Rennberichte (Komiser Raporları) fehlen. Diese Punkte bewertest du weiter selbst in Gagnant.</li>
 <li>Jockey-, Trainer- und Box-Statistiken werden mit jeder neuen Datei besser.</li></ul>
 `,
@@ -64,7 +72,14 @@ tr: `
 <ul><li>Sayfa bir giriş koduyla korunur. Kodu yaz, „Aç“a bas. „Bu cihazda hatırla“ seçiliyse kodu bir kez girmen yeterli.</li>
 <li>Kodu Boylu'dan alırsın. Lütfen herkese açık paylaşma.</li></ul>
 
-<h3>2. Yarış günleri ve tahmin</h3>
+<h3>2. Güncel yarışlar (Türkiye ve Almanya)</h3>
+<ul><li>Bugünün, yarının veya tüm gelecek günlerin yarışlarını şehir şehir tek bakışta gösterir. Üstte ülke, zaman ve şehir seçilir (ör. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
+<li>Her koşu için: start saati (bugün için „25 dk sonra“), kategori, mesafe, pist, tahmin (en olası sıralama) ve kazanma şansı ile 1–3. sıra olasılıklarını gösteren tablo. Koşudan sonra varış sırası görünür.</li>
+<li><b>Türkiye:</b> Koşular, Boylu TJK günlük programını yükledikten sonra görünür (bkz. madde 9). „Detaylar ve tüm sıralar“ koşuyu „Yarış günleri ve tahmin“ sekmesinde tam Gagnant matrisiyle açar.</li>
+<li><b>Almanya:</b> Her 3 saatte bir otomatik olarak deutscher-galopp.de'den gelir (önümüzdeki 7 günün koşucu listeleri ve sonuçlar). Değerlendirme Türkiye'dekinden daha basittir: GAG eksi kilo, toplanan sonuçlardan form, jokey ve antrenör galibiyet oranı, varsa oran. Toplanan her haftalık sonuçla daha iyi olur.</li>
+<li>„Yenile“ sayfayı yeniden açmadan en son durumu getirir. Sayfa açık kalırsa 15 dakikada bir kendisi yeniler.</li></ul>
+
+<h3>3. Yarış günleri ve tahmin</h3>
 <ol><li>Üstten <b>Şehir</b> ve <b>Yarış günü</b> seç (örn. İstanbul, Cmt 05.12.2026). „Tüm şehirler“ o günün bütün hipodromlarını gösterir.</li>
 <li>Her koşu bir kart: koşu no, saat, koşu türü, mesafe, pist (Kum, Sentetik, Çim), koşucu sayısı ve 1. ikramiye.</li>
 <li><b>Tahmin</b> satırı en olası sıralamayı gösterir. Koşu bittiyse yanında <b>varış</b> sırası yazar.</li></ol>
@@ -81,32 +96,33 @@ tr: `
 <tr><td>Gerçek / Ganyan</td><td>Gerçek derece ve ganyan (sadece koşulmuş koşularda)</td></tr></tbody></table>
 <p>Sıralamak için sütun başlığına tıkla.</p>
 
-<h3>3. Modeli ayarla</h3>
+<h3>4. Modeli ayarla</h3>
 <p>„Modeli ayarla“ bölümünde Gagnant matrisinin altı ağırlığını değiştirebilirsin: form, start kulvarı, hız, pist ve mesafe, jokey ve antrenör, kilo ve HP. „Model ↔ piyasa“ AGF'nin ne kadar sayılacağını belirler (%100 = sadece matris). „Yayılım“ küçükse tahminler daha cesur olur. „Varsayılan değerler“ her şeyi sıfırlar. Ayar sadece senin cihazında geçerlidir.</p>
 
-<h3>4. Kupon yardımcısı (6'lı Ganyan)</h3>
+<h3>5. Kupon yardımcısı (6'lı Ganyan)</h3>
 <ol><li>Şehir, yarış günü ve ilk koşuyu seç, ayak sayısını gir (genelde 6).</li>
 <li>„Koşu başına kapsama“: her koşuda kazanma şansının ne kadarının kapsanacağı (örn. %70). „En fazla at“ seçimi sınırlar.</li>
 <li>Sayfa her ayaktaki atları, kombinasyon sayısını, tutarı (kombinasyon × fiyat) ve tahmini isabet şansını gösterir. Koşulmuş koşularda ✅ veya ❌ görürsün.</li></ol>
 
-<h3>5. Atlar, jokeyler, antrenörler, orijin</h3>
+<h3>6. Atlar, jokeyler, antrenörler, orijin</h3>
 <ul><li><b>Atlar:</b> Adı yaz. Künye tüm koşuları, pist bazında galibiyet ve dereceleri ve sonraki koşuyu gösterir.</li>
 <li><b>Jokeyler / Antrenörler / Orijin:</b> Kazanma oranı, ilk 3 oranı ve getiri (her koşuya 1 TL ganyan) ile sıralamalar. Şehir, pist ve en az koşuya göre süzülebilir.</li></ul>
 
-<h3>6. Hipodromlar</h3>
+<h3>7. Hipodromlar</h3>
 <p>Her hipodrom için yarış günü ve koşu sayısı, favorinin ne sıklıkla kazandığı ve ortalama kazanan ganyanı. Altında <b>start kulvarı istatistiği</b>: İç veya dış kulvardan beklenenden fazla at kazanıyor mu?</p>
 
-<h3>7. Geriye dönük test</h3>
+<h3>8. Geriye dönük test</h3>
 <p>Sayfa her koşulmuş koşu için tahmini sadece önceden bilinenlerle hesaplar ve sonuçla karşılaştırır: 1. tahminimiz ne sıklıkla kazandı, piyasa favorisi ne sıklıkla kazandı, kazanan ilk 3 tahminimizde miydi? Koşu sayısı azken sayılar çok oynar.</p>
 
-<h3>8. Yeni koşuları sayfaya eklemek (Boylu için)</h3>
+<h3>9. Yeni koşuları sayfaya eklemek (Boylu için)</h3>
 <p>TJK, tjk.org'dan otomatik veri çekmeyi yasaklıyor. Bu yüzden veriler senin indirdiğin dosyalardan gelir:</p>
 <ol><li><b>Sabah, yarıştan önce:</b> tjk.org → <i>Günlük Yarış Programı</i> → şehir seç → <b>CSV</b> indir. O günkü her şehir için.</li>
 <li><b>Koşulardan sonra:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> indir.</li>
 <li>Bilgisayarda <code>hochladen.ps1</code> dosyasını başlat (sağ tık → „PowerShell ile çalıştır“). Dosyaları İndirilenler klasöründen alır, okur, sayfayı şifreler ve yükler.</li>
 <li>1–2 dakika sonra yeni sayfa yayında. TJK dosyaları senin bilgisayarında kalır.</li></ol>
+<p><b>Almanya (bir kez kurulur):</b> GitHub'da depoda → Settings → Secrets and variables → Actions → „New repository secret“, ad <code>SEITEN_CODE</code>, değer = <code>zugangscode.txt</code> içindeki erişim koduyla aynı. Sonra GitHub Alman yarışlarını her 3 saatte bir kendisi çeker. Erişim kodunu değiştirirsen bu secret'ı da değiştir.</p>
 
-<h3>9. Sayfanın (henüz) yapamadıkları</h3>
+<h3>10. Sayfanın (henüz) yapamadıkları</h3>
 <ul><li>Koşu stili ve tempo, ara dereceler ve komiser raporları yok. Bunları Gagnant'ta kendin değerlendirmeye devam edersin.</li>
 <li>Jokey, antrenör ve start istatistikleri her yeni dosyayla daha iyi olur.</li></ul>
 `,
@@ -119,7 +135,14 @@ en: `
 <ul><li>The page is protected by an access code. Enter the code and press “Open”. With “Remember on this device” you only enter it once.</li>
 <li>You get the code from Boylu. Please do not share it publicly.</li></ul>
 
-<h3>2. Race days &amp; forecast</h3>
+<h3>2. Current races (Turkey and Germany)</h3>
+<ul><li>Shows all races of today, tomorrow or all upcoming days at a glance, by city. At the top you choose country, period and city (e.g. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Cologne …).</li>
+<li>For each race: start time (today with “in 25 min”), category, distance, surface, the forecast (most likely order) and a table with win chance and places 1–3. After the race the result appears.</li>
+<li><b>Turkey:</b> races appear once Boylu has loaded the TJK daily programme (see point 9). “Details &amp; all places” opens the race under “Race days &amp; forecast” with the full Gagnant matrix.</li>
+<li><b>Germany:</b> comes automatically every 3 hours from deutscher-galopp.de (fields for the next 7 days and results). The rating is simpler than in Turkey: GAG minus weight, form from the collected results, jockey and trainer win rates, plus the odds when available. It gets better with every week of collected results.</li>
+<li>“Reload” fetches the latest data without reopening the page. If the page stays open it reloads itself every 15 minutes.</li></ul>
+
+<h3>3. Race days &amp; forecast</h3>
 <ol><li>Choose <b>City</b> and <b>Race day</b> at the top (e.g. İstanbul, Sat 05.12.2026). “All cities” shows every course racing that day.</li>
 <li>Each race is a card: number, start time, race type, distance, surface (Kum = dirt/sand, Sentetik = synthetic, Çim = turf), runners and 1st prize.</li>
 <li>The <b>Forecast</b> line shows the most likely order. Once the race is run, the <b>result</b> appears next to it.</li></ol>
@@ -136,32 +159,33 @@ en: `
 <tr><td>Actual / Ganyan</td><td>Actual placing and win odds (races already run)</td></tr></tbody></table>
 <p>Click any column header to sort.</p>
 
-<h3>3. Adjust the model</h3>
+<h3>4. Adjust the model</h3>
 <p>Under “Adjust the model” you can move the six weights of the Gagnant matrix: form, draw, speed, surface &amp; distance, jockey &amp; trainer, weight &amp; rating. “Model ↔ market” sets how much the AGF counts (100 % = matrix only). A small “Spread” gives bolder picks. “Defaults” resets everything. The setting only applies on your device.</p>
 
-<h3>4. Ticket helper (Pick 6 / 6'lı Ganyan)</h3>
+<h3>5. Ticket helper (Pick 6 / 6'lı Ganyan)</h3>
 <ol><li>Choose city, race day and first race, and the number of legs (usually 6).</li>
 <li>“Coverage per race”: how much of the win chance each leg should cover (e.g. 70 %). “Max. horses” limits the selection.</li>
 <li>The page shows the horses per leg, the number of combinations, the stake (combinations × price) and the estimated hit chance. For races already run you see ✅ or ❌.</li></ol>
 
-<h3>5. Horses, jockeys, trainers, pedigree</h3>
+<h3>6. Horses, jockeys, trainers, pedigree</h3>
 <ul><li><b>Horses:</b> type a name. The profile shows all starts, wins and placings per surface and the next start.</li>
 <li><b>Jockeys / Trainers / Pedigree:</b> rankings with win rate, top-3 rate and return (what a 1 TL win bet on every start would have paid). Filter by city, surface and minimum starts.</li></ul>
 
-<h3>6. Racecourses</h3>
+<h3>7. Racecourses</h3>
 <p>Per course: race days and races, how often the favourite wins and the median winning odds. Below it the <b>draw statistics</b>: do more horses win from inside or outside stalls than expected?</p>
 
-<h3>7. Backtest</h3>
+<h3>8. Backtest</h3>
 <p>For every race run, the page computes the forecast only from what was known beforehand and compares it with the result: how often did our pick 1 win, how often did the market favourite win, was the winner in our top 3? With few races the numbers vary a lot.</p>
 
-<h3>8. Adding new races (for Boylu)</h3>
+<h3>9. Adding new races (for Boylu)</h3>
 <p>TJK forbids automatic downloads from tjk.org. So the data comes from files you download yourself:</p>
 <ol><li><b>In the morning before racing:</b> tjk.org → <i>Günlük Yarış Programı</i> → choose city → download <b>CSV</b>. For every city racing that day.</li>
 <li><b>After the races:</b> <i>Günlük Yarış Sonuçları</i> → download <b>PDF</b>.</li>
 <li>On the PC run <code>hochladen.ps1</code> (right-click → “Run with PowerShell”). It takes the files from the Downloads folder, reads them, encrypts the page and uploads it.</li>
 <li>After 1–2 minutes the new page is online. The TJK files stay on your PC.</li></ol>
+<p><b>Germany (set up once):</b> on GitHub in the repository → Settings → Secrets and variables → Actions → “New repository secret”, name <code>SEITEN_CODE</code>, value = the same access code as in <code>zugangscode.txt</code>. After that GitHub fetches the German races itself every 3 hours. If you change the access code, change this secret too.</p>
 
-<h3>9. What the page cannot do (yet)</h3>
+<h3>10. What the page cannot do (yet)</h3>
 <ul><li>Running style and pace, sectional times and stewards' reports are missing. You keep judging these yourself in Gagnant.</li>
 <li>Jockey, trainer and draw statistics improve with every new file.</li></ul>
 `

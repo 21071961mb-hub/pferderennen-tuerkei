@@ -105,3 +105,11 @@ python scripts/auswertung.py
 | TJK (tjk.org), von Hand | Türkei: Programme (CSV) und Ergebnisse (PDF) | kostenlos |
 
 rpscrape liest eine fremde Webseite aus. Deshalb läuft es nur einmal am Tag, und das Repo bleibt privat. Bezahlte Quellen (z. B. The Racing API) kommen erst dazu, wenn alles läuft.
+
+## Aktuelle Rennen (Türkei + Deutschland)
+
+Reiter **„Aktuelle Rennen“**: alle Rennen von heute, morgen oder den nächsten Tagen nach Stadt, mit Prognose (Reihenfolge, Siegchance, Platz 1–3) und nach dem Rennen dem Einlauf.
+
+- **Türkei:** aus den TJK-Dateien, die du mit `hochladen.ps1` einliest (kein automatischer Abruf von tjk.org).
+- **Deutschland:** `scripts/de_aktuell.py` holt alle 3 Stunden über GitHub Actions (`.github/workflows/aktuell.yml`) die Starterlisten der nächsten 7 Tage und die Ergebnisse von deutscher-galopp.de (laut robots.txt erlaubt, eine Seite alle 3 Sekunden). Die Daten werden mit dem Zugangscode verschlüsselt in `online/inhalt/de.bin` gespeichert. Dafür einmalig im Repo unter *Settings → Secrets and variables → Actions* das Secret `SEITEN_CODE` anlegen (gleicher Code wie in `zugangscode.txt`).
+- Lokal testen: `python scripts/de_aktuell.py` schreibt `daten/DE/aktuell.json` (bleibt auf dem PC); `python scripts/seite_bauen.py` nimmt sie in die Vorschau `_site/` auf.

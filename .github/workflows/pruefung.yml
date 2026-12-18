@@ -15,7 +15,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Werkzeug installieren
-        run: pip install pdfplumber
+        run: pip install pdfplumber beautifulsoup4
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: Datenprüfung
