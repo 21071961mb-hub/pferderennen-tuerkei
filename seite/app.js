@@ -507,7 +507,9 @@
   }
   function deBewerte(r) {
     var feld = r.p.filter(function (p) { return !p.st; });
-    var eff = feld.map(function (p) { return p.gag != null && p.kg ? p.gag - (p.kg - (p.erl || 0)) + (p.erl || 0) : null; });
+    // "Gew." auf deutscher-galopp.de ist das Endgewicht, die Erlaubnis (erl) ist darin schon abgezogen.
+    // GAG ist in kg angegeben: Leistungsreserve = GAG − getragenes Gewicht.
+    var eff = feld.map(function (p) { return p.gag != null && p.kg ? p.gag - p.kg : null; });
     var da = eff.filter(function (x) { return x != null; }).sort(function (a, b) { return a - b; });
     var med = da.length ? da[Math.floor(da.length / 2)] : 0;
     var markt = feld.map(function (p) { return p.q ? 1 / p.q : null; }), da_ = markt.filter(function (x) { return x; });
@@ -521,7 +523,8 @@
       if (neu.length) { var w = [0.5, 0.3, 0.2], sw = 0, sv = 0; neu.forEach(function (x, k) { sw += w[k]; sv += w[k] * platzPunkte(x.pl); }); sForm = sv / sw; }
       var qj = dQuote(vorher(DPERS[p.j], r.d)), qt = dQuote(vorher(DPERS[p.t], r.d));
       var e = eff[i] != null ? eff[i] : med - 2;
-      var s = (e - med) / 2.5 + (sForm - 5) * 0.35 + ((qj + qt) / 2 / DBASIS - 1) * 0.8;
+      // 6 kg Vorteil ≈ Faktor e (2,7) in der Siegchance; vor dem Renntag gibt es keine Quoten zum Ausgleich
+      var s = (e - med) / 6 + (sForm - 5) * 0.35 + ((qj + qt) / 2 / DBASIS - 1) * 0.8;
       return { p: p, s: s, form: h.slice(-6), eff: eff[i], markt: hatMarkt ? (markt[i] || 0.002) / ms : null };
     });
     var ex = res.map(function (x) { return Math.exp(x.s); }), se = ex.reduce(function (a, b) { return a + b; }, 0);
