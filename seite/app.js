@@ -13,7 +13,7 @@
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function pct(x, d) { return x == null || isNaN(x) ? "–" : (100 * x).toFixed(d == null ? 1 : d) + " %"; }
   function fmtD(d) { var p = d.split("-"); return p[2] + "." + p[1] + "." + p[0]; }
-  var WT = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
+  var WT = window.WOCHENTAGE || ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
   function wtag(d) { return WT[new Date(d + "T12:00:00").getDay()]; }
   function name(k) { return NAMEN[k] || k || "–"; }
   function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
@@ -469,21 +469,9 @@
 
   // ------------------------------------------------------------------ Anleitung
   function hilfe() {
+    var A = window.ANLEITUNG || {};
     $("hilfe").innerHTML = '<p><a class="btn" href="anleitung.html" target="_blank" rel="noopener" style="display:inline-block;background:#ffd166;color:#14213d;font-weight:700;border-radius:6px;padding:8px 14px;text-decoration:none">📖 Bedienungsanleitung · Kullanım Kılavuzu · User Guide (DE · TR · EN)</a></p>' +
-      '<h2>So kommen neue Rennen auf die Seite</h2>' +
-      '<p>TJK verbietet automatische Abrufe von tjk.org (robots.txt). Deshalb holt die Seite die Daten nicht selbst, sondern liest die Dateien, die du bei TJK herunterlädst.</p>' +
-      '<ol><li><b>Vor dem Renntag:</b> Auf tjk.org → <i>Günlük Yarış Programı</i> → Hipodrom wählen → <b>CSV</b> herunterladen (z. B. <code>18.12.2026-İstanbul-GunlukYarisProgrami-TR.csv</code>).</li>' +
-      '<li><b>Nach dem Renntag:</b> <i>Günlük Yarış Sonuçları</i> → <b>PDF</b> herunterladen.</li>' +
-      '<li>Am PC <code>hochladen.ps1</code> starten. Es holt die Dateien aus dem Download-Ordner, liest sie ein und lädt die verschlüsselte Seite hoch.</li>' +
-      '<li>Nach 1–2 Minuten ist die neue Seite online. Die TJK-Dateien selbst bleiben auf dem PC.</li></ol>' +
-      '<h3>Was die Seite rechnet</h3><ul>' +
-      '<li><b>Gagnant-Matrix (0–100):</b> 1. Form & Formkurve (25 %), 2. Startbox (20 %), 3. Speed / Bestzeit (20 %), 4. Boden & Distanz (15 %, K.O. bei mehrfach chancenlos auf diesem Boden), 5. Jockey & Trainer (10 %), 6. Gewicht & HP (10 %). A ab 78, B ab 68.</li>' +
-      '<li><b>Markt:</b> AGF aus dem Programm (oder die Ganyan-Quote). Die Siegchance mischt Matrix und Markt (einstellbar).</li>' +
-      '<li><b>Plätze 1, 2, 3 …:</b> Aus den Siegchancen werden alle Einläufe 4000-mal durchgespielt (Plackett-Luce). So entstehen die Chancen für jeden Platz und der erwartete Platz.</li>' +
-      '<li><b>Rückprüfung:</b> Für gelaufene Rennen wird nur mit dem gerechnet, was vorher bekannt war.</li></ul>' +
-      '<h3>Was (noch) fehlt</h3><ul><li>Laufstil und Tempo (Pace), Sektionalzeiten (Son 800 je Pferd), Rennberichte (Komiser Raporları). Diese Punkte bewertest du weiter selbst in Gagnant.</li>' +
-      '<li>Jockey-, Trainer- und Box-Statistiken werden mit jeder neuen Datei besser.</li></ul>' +
-      '<p class="warn">Alle Zahlen sind Schätzungen aus vergangenen Rennen, keine Garantie und keine Wettberatung.</p>';
+      (A[window.SPRACHE] || A.de || "");
   }
 
   // ------------------------------------------------------------------ Start
@@ -511,7 +499,11 @@
   function allesNeu() { zeigeRenntag(); if (init.kupon) zeigeKupon(); if (aktiv === "rueck") rueckZeigen(); }
   document.querySelectorAll("#nav button").forEach(function (b) { b.onclick = function () { zeigeTab(b.dataset.t); }; });
   var tageAlle = tageFuer(""), mitProg = R.filter(function (r) { return r.prog; }).length;
-  $("stand").textContent = "Stand " + D.stand + " · " + R.length + " Rennen an " + tageAlle.length + " Renntagen · " + mitProg + " mit TJK-Programm · Quelle: TJK-Dateien (von Hand)";
+  $("stand").textContent = ({
+    de: "Stand " + D.stand + " · " + R.length + " Rennen an " + tageAlle.length + " Renntagen · " + mitProg + " mit TJK-Programm · Quelle: TJK-Dateien (von Hand)",
+    tr: "Güncelleme " + D.stand + " · " + tageAlle.length + " yarış gününde " + R.length + " koşu · " + mitProg + " koşu TJK programlı · Kaynak: TJK dosyaları (elle indirilen)",
+    en: "Updated " + D.stand + " · " + R.length + " races on " + tageAlle.length + " race days · " + mitProg + " with TJK programme · Source: TJK files (downloaded by hand)"
+  })[window.SPRACHE || "de"];
   renntageInit();
   zeigeRenntag();
   var h = (location.hash || "").slice(1);

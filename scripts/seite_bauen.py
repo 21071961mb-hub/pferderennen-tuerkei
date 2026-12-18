@@ -117,7 +117,10 @@ def main() -> int:
     html = (SEITE / "index.html").read_text(encoding="utf-8")
     js = (SEITE / "app.js").read_text(encoding="utf-8")
     daten_js = "window.DATEN=" + json.dumps(daten, ensure_ascii=False, separators=(",", ":")) + ";"
-    for alt, neu in (('<script src="daten.js"></script>', daten_js), ('<script src="app.js"></script>', js)):
+    teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
+             ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
+             ('<script src="daten.js"></script>', daten_js), ('<script src="app.js"></script>', js))
+    for alt, neu in teile:
         assert html.count(alt) == 1, alt
         html = html.replace(alt, "<script>\n" + neu.replace("</script", "<\\/script") + "\n</script>")
 
