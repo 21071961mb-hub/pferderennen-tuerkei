@@ -13,7 +13,7 @@ de: `
 <ul><li>Zeigt alle Rennen von heute, morgen oder allen kommenden Tagen auf einen Blick, nach Stadt sortiert. Oben wählst du Land, Zeitraum und Stadt (z. B. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
 <li>Für jedes Rennen: Startzeit (heute mit „in 25 min“), Kategorie, Distanz, Boden, die Prognose (wahrscheinlichste Reihenfolge) und eine Tabelle mit Siegchance und Platz 1–3. Nach dem Rennen erscheint der Einlauf.</li>
 <li><b>Türkei:</b> Die Rennen erscheinen, sobald Boylu das TJK-Tagesprogramm eingelesen hat (siehe Punkt 9). „Details &amp; alle Plätze“ öffnet das Rennen unter „Renntage &amp; Prognose“ mit der vollen Gagnant-Matrix.</li>
-<li><b>Deutschland:</b> kommt automatisch alle 3 Stunden von deutscher-galopp.de (Starterlisten der nächsten 7 Tage und Ergebnisse). Die Einschätzung ist einfacher als in der Türkei: GAG minus Gewicht, Form aus den gesammelten Ergebnissen, Jockey- und Trainerquote, dazu die Quote, wenn es eine gibt. Sie wird mit jeder Woche gesammelter Ergebnisse besser.</li>
+<li><b>Deutschland:</b> kommt automatisch alle 3 Stunden von deutscher-galopp.de (Starterlisten der nächsten 10 Tage und Ergebnisse). Die Einschätzung ist einfacher als in der Türkei: GAG minus Gewicht, Form aus den gesammelten Ergebnissen, Jockey- und Trainerquote, dazu die Quote, wenn es eine gibt. Sie wird mit jeder Woche gesammelter Ergebnisse besser.</li>
 <li>„Neu laden“ holt den neuesten Stand, ohne die Seite neu zu öffnen. Bleibt die Seite offen, lädt sie alle 15 Minuten selbst nach.</li></ul>
 
 <h3>3. Renntage &amp; Prognose</h3>
@@ -76,7 +76,7 @@ tr: `
 <ul><li>Bugünün, yarının veya tüm gelecek günlerin yarışlarını şehir şehir tek bakışta gösterir. Üstte ülke, zaman ve şehir seçilir (ör. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
 <li>Her koşu için: start saati (bugün için „25 dk sonra“), kategori, mesafe, pist, tahmin (en olası sıralama) ve kazanma şansı ile 1–3. sıra olasılıklarını gösteren tablo. Koşudan sonra varış sırası görünür.</li>
 <li><b>Türkiye:</b> Koşular, Boylu TJK günlük programını yükledikten sonra görünür (bkz. madde 9). „Detaylar ve tüm sıralar“ koşuyu „Yarış günleri ve tahmin“ sekmesinde tam Gagnant matrisiyle açar.</li>
-<li><b>Almanya:</b> Her 3 saatte bir otomatik olarak deutscher-galopp.de'den gelir (önümüzdeki 7 günün koşucu listeleri ve sonuçlar). Değerlendirme Türkiye'dekinden daha basittir: GAG eksi kilo, toplanan sonuçlardan form, jokey ve antrenör galibiyet oranı, varsa oran. Toplanan her haftalık sonuçla daha iyi olur.</li>
+<li><b>Almanya:</b> Her 3 saatte bir otomatik olarak deutscher-galopp.de'den gelir (önümüzdeki 10 günün koşucu listeleri ve sonuçlar). Değerlendirme Türkiye'dekinden daha basittir: GAG eksi kilo, toplanan sonuçlardan form, jokey ve antrenör galibiyet oranı, varsa oran. Toplanan her haftalık sonuçla daha iyi olur.</li>
 <li>„Yenile“ sayfayı yeniden açmadan en son durumu getirir. Sayfa açık kalırsa 15 dakikada bir kendisi yeniler.</li></ul>
 
 <h3>3. Yarış günleri ve tahmin</h3>
@@ -139,7 +139,7 @@ en: `
 <ul><li>Shows all races of today, tomorrow or all upcoming days at a glance, by city. At the top you choose country, period and city (e.g. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Cologne …).</li>
 <li>For each race: start time (today with “in 25 min”), category, distance, surface, the forecast (most likely order) and a table with win chance and places 1–3. After the race the result appears.</li>
 <li><b>Turkey:</b> races appear once Boylu has loaded the TJK daily programme (see point 9). “Details &amp; all places” opens the race under “Race days &amp; forecast” with the full Gagnant matrix.</li>
-<li><b>Germany:</b> comes automatically every 3 hours from deutscher-galopp.de (fields for the next 7 days and results). The rating is simpler than in Turkey: GAG minus weight, form from the collected results, jockey and trainer win rates, plus the odds when available. It gets better with every week of collected results.</li>
+<li><b>Germany:</b> comes automatically every 3 hours from deutscher-galopp.de (fields for the next 10 days and results). The rating is simpler than in Turkey: GAG minus weight, form from the collected results, jockey and trainer win rates, plus the odds when available. It gets better with every week of collected results.</li>
 <li>“Reload” fetches the latest data without reopening the page. If the page stays open it reloads itself every 15 minutes.</li></ul>
 
 <h3>3. Race days &amp; forecast</h3>

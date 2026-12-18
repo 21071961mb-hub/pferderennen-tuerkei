@@ -24,8 +24,9 @@ ROOT = Path(__file__).resolve().parent.parent
 BASIS = "https://www.deutscher-galopp.de"
 UEBERSICHT = BASIS + "/gr/renntage/"
 PAUSE = 3.0
-TAGE_VORAUS = 7
+TAGE_VORAUS = 10          # eine Woche + Wochenende danach
 TAGE_ZURUECK = 4          # gelaufene Renntage, deren Ergebnisse geholt werden
+ERSTLAUF_ZURUECK = 21     # beim ersten Lauf (noch kein Archiv) so weit zurück, damit Form-Daten da sind
 ARCHIV_TAGE = 730         # so lange bleiben Ergebnisse im Archiv
 UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
 
@@ -110,7 +111,12 @@ def slug(s: str) -> str:
 
 # ------------------------------------------------------------------ Seiten lesen
 def lies_uebersicht(html: str) -> list[dict]:
-    """Renntage (kommende und gelaufene) aus /gr/renntage/."""
+    """Renntage (kommende und gelaufene) aus /gr/renntage/.
+
+    Echte Seite: kommende Renntage als <li class="listEntry"><a href="/gr/renntage/ID/?d=JJJJMMTT"> mit
+    <h3 class="listEntryTitle">Ort</h3>; gelaufene als Akkordeon "13.12.26 Dortmund" mit Rennlinks (s=R)
+    und der Rennnummer in <div class="accordionRennNrInner">.
+    """
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(html, "html.parser")
     tage: dict[tuple, dict] = {}
@@ -120,10 +126,14 @@ def lies_uebersicht(html: str) -> list[dict]:
             continue
         d = m.group(2)
         datum = f"{d[:4]}-{d[4:6]}-{d[6:]}"
-        t = text(a)
-        ort = re.sub(r"\d{1,2}\.\d{1,2}\.(\d{2,4})?", " ", t)
-        ort = re.split(r"\d", ort)[0].strip(" ,-·|") or None
-        tage.setdefault((m.group(1), datum), {"id": m.group(1), "d": datum, "ort": ort})
+        titel = a.find(class_="listEntryTitle")
+        if titel is not None:
+            ort = text(titel)
+        else:
+            t = text(a)
+            ort = re.sub(r"\d{1,2}\.\d{1,2}\.(\d{2,4})?", " ", t)
+            ort = re.split(r"\d", ort)[0].strip(" ,-·|")
+        tage.setdefault((m.group(1), datum), {"id": m.group(1), "d": datum, "ort": ort or None})
     # gelaufene Renntage erscheinen nur über ihre Rennlinks (s=R)
     for a in soup.find_all("a", href=True):
         m = re.search(r"rennen\.php\?id=(\d+)&(?:amp;)?d=(\d{8})&(?:amp;)?s=R", a["href"])
@@ -131,15 +141,33 @@ def lies_uebersicht(html: str) -> list[dict]:
             continue
         d = m.group(2)
         datum = f"{d[:4]}-{d[4:6]}-{d[6:]}"
+        ort = None
+        block = a.find_parent(class_="accordionContent")
+        kopf = block.find_previous_sibling(class_="accordionHeader") if block is not None else None
+        if kopf is None:  # einfachere Seiten: Überschrift "13.12.26 Dortmund" steht davor
+            kopf = a.find_previous(string=re.compile(r"\d{1,2}\.\d{1,2}\.\d{2,4}\s+\S"))
+        if kopf is not None:
+            k = re.search(r"\d{1,2}\.\d{1,2}\.\d{2,4}\s+(.+)", kopf if isinstance(kopf, str) else text(kopf))
+            ort = k.group(1).strip() if k else None
         key = ("R" + datum, datum)
-        eintrag = tage.setdefault(key, {"id": None, "d": datum, "ort": None, "rennen": []})
+        eintrag = tage.setdefault(key, {"id": None, "d": datum, "ort": ort, "rennen": [], "nr": {}})
+        eintrag["ort"] = eintrag["ort"] or ort
         if m.group(1) not in eintrag.setdefault("rennen", []):
             eintrag["rennen"].append(m.group(1))
+            nr = a.find(class_="accordionRennNrInner")
+            nr = re.match(r"\s*(\d{1,2})", text(nr) if nr is not None else text(a))
+            if nr:
+                eintrag.setdefault("nr", {})[m.group(1)] = int(nr.group(1))
     return sorted(tage.values(), key=lambda x: x["d"])
 
 
 def lies_renntag(html: str) -> list[dict]:
-    """Rennen eines Renntags: id, Nr, Zeit, Name, Seite (S = Starter, R = Ergebnis)."""
+    """Rennen eines Renntags: id, Nr, Zeit, Name, Seite (S = Starter, R = Ergebnis).
+
+    Echte Seite: alle Rennen stehen in EINEM <div class="rennen-row">; je Rennen ein
+    <a class="rennenOuter"> mit .number, .rennen-headline, .rennen-kategorie und .rennen-daten
+    (Uhrzeit, Preisgeld, Distanz, Starter). Deshalb zuerst im Link selbst suchen.
+    """
     from bs4 import BeautifulSoup
     soup = BeautifulSoup(html, "html.parser")
     out, gesehen = [], set()
@@ -148,12 +176,29 @@ def lies_renntag(html: str) -> list[dict]:
         if not m or m.group(1) in gesehen:
             continue
         gesehen.add(m.group(1))
-        zeile = a.find_parent("tr") or a.find_parent("li") or a.parent
-        zt = text(zeile)
+        eigen = text(a)
+        if a.find(class_="number") is not None or re.search(r"\b\d{1,2}:\d{2}\b", eigen):
+            zeile, zt = a, eigen
+        else:
+            zeile = a.find_parent("tr") or a.find_parent("li") or a.parent
+            zt = text(zeile)
         zeit = re.search(r"\b(\d{1,2}:\d{2})\b", zt)
-        nr = re.match(r"\s*(\d{1,2})\b", zt)
-        out.append({"id": m.group(1), "datum": m.group(2), "s": m.group(3), "nr": int(nr.group(1)) if nr else None,
-                    "z": zeit.group(1) if zeit else None, "name": a.get("title") or text(a)})
+        nr_el = zeile.find(class_="number")
+        nr = re.match(r"\s*(\d{1,2})\b", text(nr_el) if nr_el is not None else zt)
+        kopf = zeile.find(class_="rennen-headline")
+        e = {"id": m.group(1), "datum": m.group(2), "s": m.group(3), "nr": int(nr.group(1)) if nr else None,
+             "z": zeit.group(1) if zeit else None, "name": a.get("title") or (text(kopf) if kopf is not None else eigen)}
+        kat = zeile.find(class_="rennen-kategorie")
+        if kat is not None and text(kat):
+            e["kat"] = text(kat)
+        daten = text(zeile.find(class_="rennen-daten")) if zeile.find(class_="rennen-daten") is not None else ""
+        md = re.search(r"(\d{1}\.\d{3}|\d{3,4})\s?m\b", daten)
+        if md:
+            e["dist"] = int(md.group(1).replace(".", ""))
+        mp = re.search(r"(\d{1,3}(?:\.\d{3})+|\d{3,6})\s?€", daten)
+        if mp:
+            e["preis"] = int(mp.group(1).replace(".", ""))
+        out.append(e)
     for i, r in enumerate(out, 1):
         if r["nr"] is None or r["nr"] > 20:
             r["nr"] = i
@@ -186,11 +231,28 @@ def lies_rennen(html: str) -> dict:
     ganz_text = soup.get_text("\n", strip=True)
     flach = re.sub(r"\s+", " ", ganz_text)
     r: dict = {}
-    h = soup.find("h1") or soup.find("h2")
-    kopf = text(h)
-    if " - " in kopf:
-        r["bahn"], r["name"] = kopf.split(" - ", 1)
-        r["name"] = re.split(r"\d{1,2}\.\d{1,2}\.\d{4}", r["name"])[0].strip()
+    # Rennkopf: echte Seite <span class="racetrack">, <span class="racetitle">, <span class="startzeit">,
+    # <span class="header-right"> (Kategorie, Distanz, Preis, "Boden: …"). Die erste <h1> ist dort das Cookie-Fenster.
+    bahn_el, titel_el = soup.find(class_="racetrack"), soup.find(class_="racetitle")
+    if bahn_el is not None and titel_el is not None:
+        r["bahn"], r["name"] = text(bahn_el).title() if text(bahn_el).isupper() else text(bahn_el), text(titel_el)
+        for sp in soup.find(class_="container-racefacts").find_all(class_="header-right") if soup.find(class_="container-racefacts") else []:
+            t = text(sp)
+            if t.startswith("Boden:"):
+                r["boden"] = t.split(":", 1)[1].strip()
+            elif re.fullmatch(r"(\d{1}\.\d{3}|\d{3,4})\s?m", t):
+                r["dist"] = int(re.sub(r"\D", "", t))
+            elif re.fullmatch(r"[\d.]+\s?€", t):
+                r["preis"] = int(re.sub(r"\D", "", t))
+            elif not re.search(r"\d", t):
+                r.setdefault("kat", t)
+    else:
+        for h in soup.find_all(["h1", "h2", "h3"]):
+            kopf = text(h)
+            if " - " in kopf and re.search(r"\d{1,2}\.\d{1,2}\.\d{4}", kopf):
+                r["bahn"], r["name"] = kopf.split(" - ", 1)
+                r["name"] = re.split(r"\d{1,2}\.\d{1,2}\.\d{4}", r["name"])[0].strip()
+                break
     m = re.search(r"(\d{1,2}\.\d{1,2}\.\d{4}),?\s+(\d{1,2}:\d{2})", flach)
     if m:
         r["d"], r["z"] = iso(m.group(1)), m.group(2)
@@ -202,14 +264,17 @@ def lies_rennen(html: str) -> dict:
                 r.setdefault("kat", teile[0])
             break
     m = re.search(r"(\d{1}\.\d{3}|\d{3,4})\s?m\b", flach)
-    if m:
+    if m and "dist" not in r:
         r["dist"] = int(m.group(1).replace(".", ""))
     m = re.search(r"(\d{1,3}(?:\.\d{3})+|\d{3,6})\s?€", flach)
-    if m:
+    if m and "preis" not in r:
         r["preis"] = int(m.group(1).replace(".", ""))
-    m = re.search(r"Boden:\s*([A-Za-zÄÖÜäöüß ()/\-]+?)(?=\s*(?:Für|Status|Grundgewicht|\d|$|Einsatz|Sonntag|Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag))", flach)
-    if m:
-        r["boden"] = m.group(1).strip()
+    if "boden" not in r:
+        for zeile in ganz_text.split("\n"):
+            m = re.search(r"Boden:\s*(.+)$", zeile)
+            if m and len(zeile) < 160:
+                r["boden"] = re.split(r",|\s+(?:MEHR|Für|Status)\b", m.group(1))[0].strip()
+                break
     m = re.search(r"Status:\s*([A-ZÄÖÜa-zäöüß]+(?: Starterfeld| Starterangabe)?)", flach)
     if m:
         r["status"] = m.group(1).strip()
@@ -243,9 +308,15 @@ def lies_rennen(html: str) -> dict:
             for sp, zelle in zip(spalten, zellen):
                 if not sp:
                     continue
+                tags = []
+                if sp == "n":  # echte Seite: Ausrüstung als <span class="racecard-tag racecard-tag-skl">Skl.</span>
+                    for tag in zelle.find_all("span", class_="racecard-tag"):
+                        if text(tag):
+                            tags.append(text(tag))
+                        tag.decompose()
                 t = text(zelle)
                 if sp == "n":
-                    ausr = re.findall(_KUERZEL, t)
+                    ausr = tags + [k for k in re.findall(_KUERZEL, t) if k not in tags]
                     name = re.sub(_KUERZEL, "", t)
                     name = re.split(r"\s{2,}| \| ", name)[0].strip(" -")
                     if not name:
@@ -334,7 +405,8 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
 
     print("Übersicht:", UEBERSICHT)
     tage = lies_uebersicht(holen(UEBERSICHT))
-    von, bis = (heute - dt.timedelta(days=TAGE_ZURUECK)).isoformat(), (heute + dt.timedelta(days=TAGE_VORAUS)).isoformat()
+    zurueck = TAGE_ZURUECK if any(r.get("erg") for r in neu.values()) else ERSTLAUF_ZURUECK
+    von, bis = (heute - dt.timedelta(days=zurueck)).isoformat(), (heute + dt.timedelta(days=TAGE_VORAUS)).isoformat()
     fehler = 0
     for tag in tage:
         if not (von <= tag["d"] <= bis):
@@ -347,8 +419,8 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
             except Exception as e:
                 print("  übersprungen:", e); fehler += 1; continue
         else:
-            liste = [{"id": i, "datum": tag["d"].replace("-", ""), "s": "R", "nr": None, "z": None, "name": None}
-                     for i in tag.get("rennen", [])]
+            liste = [{"id": i, "datum": tag["d"].replace("-", ""), "s": "R", "nr": tag.get("nr", {}).get(i), "z": None,
+                      "name": None} for i in tag.get("rennen", [])]
         for eintrag in liste:
             rid = "DE-" + eintrag["id"]
             if rid in neu and neu[rid].get("erg"):
@@ -372,8 +444,11 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
             r.setdefault("d", tag["d"])
             r.setdefault("z", eintrag.get("z"))
             r["nr"] = eintrag.get("nr") or r.get("nr")
-            if not r.get("name"):
-                r["name"] = eintrag.get("name")
+            if eintrag.get("name") and (not r.get("name") or r["name"].rstrip().endswith(("...", "…"))):
+                r["name"] = eintrag["name"]  # Rennseite kürzt lange Namen, die Renntag-Liste hat den vollen
+            for k in ("kat", "dist", "preis"):  # Angaben aus der Renntag-Liste, falls die Rennseite sie nicht hat
+                if not r.get(k) and eintrag.get(k):
+                    r[k] = eintrag[k]
             r["bahn"] = (r.get("bahn") or tag.get("ort") or "?").strip()
             r["b"] = slug(r["bahn"])
             neu[rid] = {k: v for k, v in r.items() if v not in (None, "", [])} | {"p": r["p"]}
