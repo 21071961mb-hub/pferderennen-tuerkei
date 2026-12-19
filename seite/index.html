@@ -93,6 +93,7 @@
   <button data-t="aktuell">Aktuelle Rennen</button>
   <button data-t="renntage" class="on">Renntage &amp; Prognose</button>
   <button data-t="kupon">Kupon-Helfer</button>
+  <button data-t="yorum">Tipps / Yorumcular</button>
   <button data-t="pferde">Pferde</button>
   <button data-t="jockeys">Jockeys</button>
   <button data-t="trainer">Trainer</button>
@@ -146,6 +147,17 @@
       <p class="hint">Für jedes Rennen werden die Pferde mit der höchsten Siegchance genommen, bis die gewünschte Abdeckung erreicht ist. Trefferchance = Produkt der Abdeckungen (nur eine Schätzung). Nur zum Üben, keine Wettberatung.</p>
       <div id="kOut"></div>
     </div>
+  </section>
+
+  <section id="t-yorum" class="sec-hidden">
+    <div class="card">
+      <div class="row">
+        <label class="f">Stadt<select id="yStadt"></select></label>
+        <label class="f">Renntag<select id="yTag"></select></label>
+      </div>
+      <p class="hint" id="yInfo"></p>
+    </div>
+    <div id="yOut"><p class="muted">Lade …</p></div>
   </section>
 
   <section id="t-pferde" class="sec-hidden">

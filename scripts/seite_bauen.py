@@ -164,6 +164,9 @@ def main() -> int:
             f = ROOT / "daten" / "TR_AKTUELL" / datei
             if f.exists():
                 de_js += f"\nwindow.{name}=" + f.read_text(encoding="utf-8").strip() + ";"
+        f = ROOT / "daten" / "YORUM" / "aktuell.json"  # Tipps / Yorumcular (online: inhalt/yorum.bin)
+        if f.exists():
+            de_js += "\nwindow.YORUM_AKTUELL=" + f.read_text(encoding="utf-8").strip() + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
              ('<script src="daten.js"></script>', daten_js), ('<script src="de.js"></script>', de_js),
@@ -179,7 +182,7 @@ def main() -> int:
         return 1
     # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin")
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin")
                 if (ZIEL / "inhalt" / n).exists()}
     code = os.environ.get("SEITEN_CODE", "")
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt

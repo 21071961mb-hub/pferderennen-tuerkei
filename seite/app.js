@@ -980,6 +980,128 @@
       '<div class="tablewrap">' + tabelle([["Renntag"], ["Land"], ["Stadt", "l"], ["festgeschrieben (UTC)"], ["1. Rennen"], ["Wetten"], ["Fingerabdruck", "l"]], z) + "</div>";
   }
 
+  // ------------------------------------------------------------------ Tab: Tipps / Yorumcular (nur Türkei)
+  // Daten: inhalt/yorum.bin (scripts/yorum_aktuell.py, alle 3 Stunden) bzw. lokal window.YORUM_AKTUELL.
+  // Unabhängige Quellen für den Konsens: İstinye (alle Rubriken zusammen = EINE Quelle), BANKOCU (Modell),
+  // die besten yenibeygir-Kuponcus (zusammen eine Quelle) und die Masse aller yenibeygir-Kupons.
+  var YO = { d: window.YORUM_AKTUELL || null, geladen: false, nr: null, alle: false };
+  function yorumLaden(fertig) {
+    if (YO.geladen) { fertig(); return; }
+    var code = zugangscode();
+    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { YO.geladen = true; fertig(); return; }
+    binLaden("yorum.bin", code, true).then(function (d) { YO.d = d; }).catch(function () {}).then(function () { YO.geladen = true; fertig(); });
+  }
+  function eigeneTipps() { try { return JSON.parse(localStorage.getItem("pr-tahmin") || "[]"); } catch (e) { return []; } }
+  function alleTipps() { return ((YO.d && YO.d.tipps) || []).concat(eigeneTipps()); }
+  function quelleVon(t) { return t.q === "istinyeganyan.com" ? "ist" : t.q === "bankocu.net" ? "bk" : t.q === "yenibeygir.com" ? "kup" : "eigen"; }
+  function yorumInit() {
+    yorumLaden(function () {
+      var tage = {}; alleTipps().forEach(function (t) { (tage[t.b] = tage[t.b] || {})[t.d] = 1; });
+      var sel = $("yStadt"), bs = BAHNEN.filter(function (b) { return tage[b[0]]; });
+      sel.innerHTML = '<optgroup label="' + esc(LAND_NAME.tr) + '">' + bs.map(function (b) { return '<option value="' + esc(b[0]) + '">🇹🇷 ' + esc(b[1]) + "</option>"; }).join("") + "</optgroup>";
+      var w = $("rStadt") && $("rStadt").value; if (w && tage[w]) sel.value = w;
+      function tagOpt() { var l = Object.keys(tage[sel.value] || {}).sort().reverse(), h = heuteISO(); opt($("yTag"), l.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), l.filter(function (d) { return d >= h; }).pop() || l[0]); }
+      sel.onchange = function () { tagOpt(); YO.nr = null; yorumZeigen(); };
+      $("yTag").onchange = function () { YO.nr = null; yorumZeigen(); };
+      tagOpt(); yorumZeigen();
+    });
+  }
+  function yorumZeigen() {
+    var b = $("yStadt").value, d = $("yTag").value, Y = YO.d;
+    $("yInfo").innerHTML = Y ? "<span>Stand " + esc(Y.stand) + "</span> · <span>Quellen: istinyeganyan.com (alle Rubriken = 1 Quelle), bankocu.net (Modell), yenibeygir.com (Kupons)</span>" : "";
+    if (!b || !d) { $("yOut").innerHTML = '<div class="card">Noch keine Tipps geladen. Sie kommen automatisch, sobald die Quellen sie veröffentlichen (meist am Vormittag des Renntags).</div>'; return; }
+    var tag = R.filter(function (r) { return r.b === b && r.d === d; }).sort(function (x, y) { return (x.nr || 0) - (y.nr || 0); });
+    var tipps = alleTipps().filter(function (t) { return t.b === b && t.d === d; });
+    var nrs = {}; tipps.forEach(function (t) { nrs[t.nr] = 1; });
+    tag = tag.filter(function (r) { return nrs[r.nr]; });
+    if (!tag.length) { $("yOut").innerHTML = '<div class="card">Für diesen Renntag gibt es keine Tipps.</div>'; return; }
+    var naechst = d === heuteISO() ? naechstesRennen(tag, -3) : null;
+    var wahl = YO.nr && tag.filter(function (r) { return r.nr === YO.nr; })[0] || naechst || tag[0];
+    var html = '<div class="card akKopf"><div class="ortKopf">' + ortDatum(tag[0]) + '</div><div class="hint"><span>Nur Rennen dieser einen Stadt. Rennen-Nummer antippen.</span></div>' + rennKnoepfe(tag, wahl, YO.alle, naechst) + "</div>";
+    (YO.alle ? tag : [wahl]).forEach(function (r) { html += yorumRennen(r, tipps.filter(function (t) { return t.nr === r.nr; })); });
+    html += yorumRangliste() + tahminEkleHtml();
+    $("yOut").innerHTML = html;
+    $("yOut").querySelectorAll("table").forEach(sortierbar);
+    $("yOut").querySelectorAll("button.akK").forEach(function (k) { k.onclick = function () { if (k.dataset.nr === "alle") { YO.alle = !YO.alle; YO.nr = null; } else { YO.nr = +k.dataset.nr; YO.alle = false; } yorumZeigen(); }; });
+    tahminEkleBinden(b, d);
+  }
+  function yorumRennen(r, tipps) {
+    var Y = YO.d || {}, M = ((Y.masse || {})[r.d + "|" + r.b] || {})[String(r.nr)] || null;
+    var ist = tipps.filter(function (t) { return quelleVon(t) === "ist"; }), bk = tipps.filter(function (t) { return quelleVon(t) === "bk"; });
+    var kup = tipps.filter(function (t) { return quelleVon(t) === "kup"; }), eig = tipps.filter(function (t) { return quelleVon(t) === "eigen"; });
+    var e = bewerte(r), proNr = {}; e.res.forEach(function (x) { proNr[x.p.nr] = x; });
+    var agfSum = 0; r.p.forEach(function (p) { if (p.agf != null) agfSum += p.agf; });
+    function anteil(liste, nr) { return liste.length ? liste.filter(function (t) { return t.p.indexOf(nr) >= 0; }).length / liste.length : null; }
+    var zeilen = r.p.filter(function (p) { return p.nr && p.st !== "nichtstarter"; }).map(function (p) {
+      var nr = p.nr, x = proNr[nr];
+      var aI = anteil(ist, nr), aB = anteil(bk, nr), aK = anteil(kup, nr);
+      var aM = M && M.n ? (M.c[String(nr)] || 0) / M.n : null, aW = M && M.wn ? (M.w[String(nr)] || 0) / M.wn : null;
+      var q = [aI, aB, aK, aM].filter(function (v) { return v != null; }), kons = q.length ? q.reduce(function (s, v) { return s + v; }, 0) / q.length : null;
+      var agf = p.agf != null && agfSum ? p.agf / agfSum : null, pm = x ? x.pSieg : null;
+      var sMarke = tipps.some(function (t) { return t.s && t.s.indexOf(nr) >= 0; });
+      var blitz = (aM != null && aM < 0.15 && aW != null && aW >= 2 * Math.max(aM, 0.02)) || (pm != null && agf != null && pm >= 0.1 && pm >= 2 * agf) || sMarke;
+      var banko = tipps.filter(function (t) { return t.banko && t.banko.indexOf(nr) >= 0; }).length;
+      return { p: p, kons: kons, html: "<tr>" + td("<b>" + nr + "</b>", nr) + td(esc(p.n) + (blitz ? ' <span title="Sürpriz-Kandidat">⚡</span>' : "") + (banko ? ' <span class="pill pA" title="Banko bei ' + banko + '">B×' + banko + "</span>" : ""), null, "l") +
+        td(aI == null ? "–" : Math.round(aI * ist.length) + "/" + ist.length, aI == null ? -1 : aI) + td(aB == null ? "–" : aB ? "✓" : "", aB == null ? -1 : aB) +
+        td(aK == null ? "–" : Math.round(aK * kup.length) + "/" + kup.length, aK == null ? -1 : aK) + td(aM == null ? "–" : pct(aM, 0), aM == null ? -1 : aM) + td(aW == null ? "–" : pct(aW, 0), aW == null ? -1 : aW) +
+        (eig.length ? td(anteil(eig, nr) ? "✓" : "") : "") +
+        td(kons == null ? "–" : "<b>" + pct(kons, 0) + "</b>", kons == null ? -1 : kons) + td(agf == null ? "–" : pct(agf, 0), agf == null ? -1 : agf) + td(pm == null ? "–" : pct(pm, 0), pm == null ? -1 : pm) +
+        (r.erg ? td(p.pl ? "<b>" + p.pl + "</b>" : "–", p.pl || 99) : "") + "</tr>" };
+    }).sort(function (a, b2) { return (b2.kons || 0) - (a.kons || 0); });
+    var kopf = [["Nr"], ["Pferd", "l"], ["İstinye"], ["BANKOCU"], ["Top-Kuponcus"], ["Masse"], ["Masse (gute Kuponcus)"]].concat(eig.length ? [["eigene"]] : []).concat([["Konsens"], ["AGF"], ["Modell"]]).concat(r.erg ? [["Ist"]] : []);
+    var nQ = [ist.length, bk.length, kup.length, M && M.n].filter(Boolean).length;
+    var detail = tipps.map(function (t) { return "<tr>" + td(esc(t.y), null, "l") + td(esc(t.p.join(" – ")), null, "l") + td(esc((t.banko || []).join(", ")) || "–") + td(esc((t.s || []).join(", ")) || "–") + td(esc(t.q || "eigene"), null, "l") + "</tr>"; });
+    return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.nr || "") + ". Koşu" + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + nQ + " unabhängige Quellen</span>" + (M ? "<span>" + M.n + " Kupons (Masse)</span>" : "") + "</div>" +
+      '<div class="tablewrap">' + tabelle(kopf, zeilen.map(function (z) { return z.html; })) + "</div>" +
+      '<details style="margin:8px 12px"><summary>Alle Tipps einzeln (' + tipps.length + ")</summary>" + '<div class="tablewrap">' + tabelle([["Yorumcu", "l"], ["Pferde", "l"], ["Banko"], ["Sürpriz"], ["Quelle", "l"]], detail) + "</div></details></div>";
+  }
+  // Rangliste: wie oft stand der Sieger im Tipp? (aus dem Archiv, nur gelaufene Rennen)
+  function yorumRangliste() {
+    var sieg = {}; R.forEach(function (r) { if (!r.erg) return; var s = r.p.filter(function (p) { return p.pl === 1; })[0]; if (s) sieg[r.d + "|" + r.b + "|" + r.nr] = s.nr; });
+    var st = {};
+    alleTipps().forEach(function (t) {
+      var s = sieg[t.d + "|" + t.b + "|" + t.nr]; if (s == null) return;
+      var o = st[t.y] = st[t.y] || { n: 0, h: 0, pf: 0, bn: 0, bh: 0, q: t.q };
+      o.n++; o.pf += t.p.length; if (t.p.indexOf(s) >= 0) o.h++;
+      if (t.banko && t.banko.length) { o.bn++; if (t.banko.indexOf(s) >= 0) o.bh++; }
+    });
+    var ks = Object.keys(st).sort(function (a, b) { return st[b].h / st[b].n - st[a].h / st[a].n || st[b].n - st[a].n; });
+    var html = '<div class="card"><h2>Rangliste der Yorumcular</h2><p class="hint">Gezählt werden nur gelaufene Rennen mit Ergebnis. Treffer = Sieger stand im Tipp. Wer viele Pferde nennt, trifft leichter: darum „Ø Pferde“ mitlesen. Unter 20 Rennen ist die Quote noch Zufall.</p>';
+    html += ks.length ? '<div class="tablewrap">' + tabelle([["#"], ["Yorumcu", "l"], ["Rennen"], ["Treffer"], ["Trefferquote"], ["Ø Pferde"], ["Banko"], ["Banko-Treffer"]], ks.map(function (k, i) {
+      var o = st[k]; return "<tr" + (o.n < 20 ? ' class="muted"' : "") + ">" + td(i + 1) + td(esc(k), null, "l") + td(o.n) + td(o.h) + td(pct(o.h / o.n, 0), o.h / o.n) + td((o.pf / o.n).toFixed(1), o.pf / o.n) + td(o.bn) + td(o.bn ? pct(o.bh / o.bn, 0) : "–", o.bn ? o.bh / o.bn : -1) + "</tr>";
+    })) + "</div>" : '<p class="muted">Noch keine gelaufenen Rennen mit Tipps im Archiv.</p>';
+    var B = (YO.d && YO.d.besten) || [];
+    if (B.length) html += '<h3>Beste yenibeygir-Kuponcus (Bilanz)</h3><p class="hint">Ayaks = ausgewertete Rennen aus ihren Kupons, Treffer = Sieger dabei, erwartet = Treffer bei reinem Zufall (je nach Breite des Kupons). Wert 2,0 = doppelt so oft wie Zufall. Die Bilanz beginnt mit wenigen Renntagen und wächst täglich.</p><div class="tablewrap">' +
+      tabelle([["#"], ["Kuponcu", "l"], ["Ayaks"], ["Treffer"], ["erwartet"], ["Wert"], ["Kupons"], ["6/6"]], B.map(function (x, i) { return "<tr>" + td(i + 1) + td("@" + esc(x.u), null, "l") + td(x.a) + td(x.h) + td(x.e.toFixed(1), x.e) + td(x.wert.toFixed(2), x.wert) + td(x.k) + td(x.t) + "</tr>"; })) + "</div>";
+    return html + "</div>";
+  }
+  // Eigene Tipps (nur auf diesem Gerät gespeichert)
+  function tahminEkleHtml() {
+    var n = eigeneTipps().length;
+    return '<div class="card"><h2>Tahmin ekle (eigener Tipp)</h2><p class="hint">Je Zeile ein Rennen: „Koşu: Pferde“, z. B. „3: 8-2-1“. Ein einzelnes Pferd zählt als Banko. Bleibt nur auf diesem Gerät gespeichert und erscheint in der Tabelle als „eigene“ und in der Rangliste.</p>' +
+      '<div class="row"><label class="f">Name<input type="text" id="taName" placeholder="z. B. Ben"></label></div>' +
+      '<textarea id="taText" rows="5" style="width:100%;max-width:420px;margin-top:8px;font-size:14px" placeholder="3: 8-2-1"></textarea><div class="row" style="margin-top:8px"><button id="taOk">Speichern</button>' +
+      (n ? ' <button class="sec" id="taWeg">Eigene Tipps dieses Renntags löschen</button>' : "") + '</div><p class="hint" id="taMeld"></p></div>';
+  }
+  function tahminEkleBinden(b, d) {
+    $("taOk").onclick = function () {
+      var name = ($("taName").value || "").trim() || "Ich", neu = [];
+      $("taText").value.split(/\n/).forEach(function (z) {
+        var m = z.match(/^\s*(\d{1,2})\s*[:.)]\s*(.+)$/); if (!m) return;
+        var p = (m[2].match(/\d{1,2}/g) || []).map(Number).filter(function (x, i, a) { return x > 0 && a.indexOf(x) === i; });
+        if (p.length) neu.push({ d: d, b: b, nr: +m[1], y: "Eigener Tipp · " + name, q: "eigene", p: p, banko: p.length === 1 ? p : [], s: [] });
+      });
+      if (!neu.length) { $("taMeld").textContent = "Nichts erkannt. Beispiel: 3: 8-2-1"; return; }
+      var alt = eigeneTipps().filter(function (t) { return !neu.some(function (x) { return x.d === t.d && x.b === t.b && x.nr === t.nr && x.y === t.y; }); });
+      try { localStorage.setItem("pr-tahmin", JSON.stringify(alt.concat(neu))); } catch (e) {}
+      yorumZeigen();
+    };
+    if ($("taWeg")) $("taWeg").onclick = function () {
+      try { localStorage.setItem("pr-tahmin", JSON.stringify(eigeneTipps().filter(function (t) { return !(t.d === d && t.b === b); }))); } catch (e) {}
+      yorumZeigen();
+    };
+  }
+
   // ------------------------------------------------------------------ Tab: Aktuelle Rennen (alle Länder)
   function heuteISO(plus) { var t = new Date(); t.setDate(t.getDate() + (plus || 0)); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 10); }
   function nrB(nr) { return '<b class="nr">' + (nr || "?") + "</b>"; }
@@ -1270,6 +1392,7 @@
     if (!init[t]) {
       init[t] = true;
       if (t === "kupon") kuponInit();
+      if (t === "yorum") yorumInit();
       if (t === "pferde") pferdeInit();
       if (t === "jockeys") { ranglisteInit("j", function (p) { return p.j; }, "Jockeys"); starsZeigen(); }
       if (t === "trainer") ranglisteInit("t", function (p) { return p.t; }, "Trainer");
@@ -1294,11 +1417,12 @@
     tr: "Güncelleme " + (D.trStand || D.stand) + " · " + tageAlle.length + " yarış gününde " + R.length + " koşu · " + mitProg + " koşu TJK programlı · " + nYb + " koşu otomatik (yenibeygir.com)",
     en: "Updated " + (D.trStand || D.stand) + " · " + R.length + " races on " + tageAlle.length + " race days · " + mitProg + " with TJK programme · " + nYb + " automatically from yenibeygir.com"
   })[window.SPRACHE || "de"];
+  var startHash = (location.hash || "").slice(1); // vor zeigeRenntag merken (das schreibt #renntage/...)
   globalInit();
   renntageInit();
   stadtSync(false);
   zeigeRenntag();
-  var h = (location.hash || "").slice(1), ht = h.split("/");
+  var h = startHash, ht = h.split("/");
   if (ht[0] === "aktuell" && ht[1] && ht[2]) AK = { b: ht[1], d: ht[2], nr: ht[3] && ht[3] !== "alle" ? +ht[3] : null, alle: ht.indexOf("alle") > 2 };
   if (ht[0] === "stars") ht[0] = "jockeys"; // alter Reiter, jetzt unten auf der Jockeys-Seite
   if (ht[0] && document.getElementById("t-" + ht[0])) zeigeTab(ht[0]);

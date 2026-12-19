@@ -72,6 +72,11 @@ jobs:
         continue-on-error: true
         run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
       # 2. Quelle (bayganyan.com) sperrt GitHub (403) – läuft auf dem PC: pruefen_pc.cmd -> online/inhalt/pruef.bin
+      - name: Tipps / Yorumcular (istinyeganyan, bankocu, yenibeygir-Kupons)
+        if: steps.modus.outputs.modus == 'voll'
+        continue-on-error: true
+        timeout-minutes: 8
+        run: python scripts/yorum_aktuell.py --bin online/inhalt/yorum.bin --tr online/inhalt/tr.bin
       - name: Zeitpunkt des vollen Laufs merken
         if: steps.modus.outputs.modus == 'voll'
         run: python scripts/live.py voll-gelaufen
@@ -97,6 +102,20 @@ jobs:
           git commit -m "$msg"
           for i in 1 2 3 4; do
             git pull --rebase && git push && { echo "geaendert=1" >> "$GITHUB_OUTPUT"; exit 0; }
+            if [ -d .git/rebase-merge ] || [ -d .git/rebase-apply ]; then
+              # Konflikt in einer .bin-Datei (ein anderer Lauf war schneller): dessen Stand nehmen und Live-Ergebnisse neu holen
+              git rebase --abort; git reset -q --hard origin/main
+              if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then
+                python scripts/live.py ergebnisse || true
+                python scripts/wetten.py live --bin || true
+                git add online/inhalt/*.bin online/inhalt/lauf.json
+                if [ -f tipps/siegel.csv ]; then git add tipps/siegel.csv; fi
+                git diff --cached --quiet && { echo "::notice::Der andere Lauf hatte die Ergebnisse schon."; echo "geaendert=0" >> "$GITHUB_OUTPUT"; exit 0; }
+                git commit -m "$msg"
+              else
+                echo "::warning::Konflikt mit einem anderen Lauf – der nächste volle Lauf holt es nach."; echo "geaendert=0" >> "$GITHUB_OUTPUT"; exit 0
+              fi
+            fi
             sleep $((i * 5))
           done
           echo "::error::Push nach 4 Versuchen nicht möglich"; exit 1
