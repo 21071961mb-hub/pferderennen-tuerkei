@@ -439,8 +439,59 @@
   function naechstesRennen(tag, puffer) { return tag.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > puffer); })[0]; }
   // Renntage & Prognose: immer genau EINE Stadt an EINEM Tag (Land → Stadt → Tag), Rennen über Knöpfe 1..N
   var RT = { nr: null, alle: false };
+  // Filterleiste (wie deutscher-galopp.de): Monat, Rennart, Distanz – wirkt auf die Renntag-Kacheln und dimmt Rennknöpfe
+  var RF = { monat: "", art: "", dist: "" };
+  function rennArten(r) {
+    var s = ((r.kat || "") + " " + (r.name || "")).toLowerCase(), a = [];
+    if (/hürden|hurden|hurdle/.test(s)) a.push("huerde");
+    if (/jagd|steeple|chase/.test(s)) a.push("jagd");
+    if (!a.length) a.push("flach");
+    if (/gruppe|listen|listed|\bgrup ?[1-3]\b|(^|[\s(\/,])g ?[1-3]([\s)\/,]|$)/.test(s)) a.push("gruppe");
+    if (/ausgleich|handikap|handicap/.test(s)) a.push("ausgleich");
+    if (/maiden|sieglos/.test(s)) a.push("maiden");
+    return a;
+  }
+  function rfOk(r) {
+    if (RF.monat && r.d.slice(0, 7) !== RF.monat) return false;
+    if (RF.art && rennArten(r).indexOf(RF.art) < 0) return false;
+    if (RF.dist) { var m = +r.dist || 0; if (!m) return false; if (RF.dist === "kurz" ? m >= 1400 : RF.dist === "mittel" ? (m < 1400 || m >= 2000) : m < 2000) return false; }
+    return true;
+  }
+  function rfAktiv() { return !!(RF.monat || RF.art || RF.dist); }
+  function tageGefiltert(b) {
+    if (!rfAktiv()) return tageFuer(b);
+    var s = {}; R.forEach(function (r) { if ((!b || r.b === b) && rfOk(r)) s[r.d] = true; }); return Object.keys(s).sort().reverse();
+  }
+  function monatName(m) {
+    var l = { tr: "tr-TR", en: "en-GB" }[window.SPRACHE] || "de-DE";
+    try { return new Date(+m.slice(0, 4), +m.slice(5, 7) - 1, 1).toLocaleDateString(l, { month: "long", year: "numeric" }); } catch (e) { return m; }
+  }
+  function rtMonatOptionen() {
+    var ms = {}; tageFuer($("rStadt").value).forEach(function (d) { ms[d.slice(0, 7)] = true; });
+    var l = Object.keys(ms).sort().reverse();
+    if (RF.monat && l.indexOf(RF.monat) < 0) RF.monat = "";
+    opt($("rMonat"), [["", "Alle Monate"]].concat(l.map(function (m) { return [m, monatName(m)]; })), RF.monat);
+  }
+  // Renntag-Kacheln der gewählten Stadt (gefiltert), mit Pfeilen für vorherigen/nächsten Renntag
+  function rtKacheln() {
+    var b = $("rStadt").value, d = $("rTag").value, tage = tageGefiltert(b).slice().reverse(), i = tage.indexOf(d);
+    if (!tage.length) { $("rTage").innerHTML = '<span class="hint">Kein Renntag passt zu diesem Filter.</span>'; return; }
+    var von = Math.max(0, Math.min((i < 0 ? tage.length - 1 : i) - 3, tage.length - 7)), teil = tage.slice(von, von + 7);
+    var html = '<button class="sec rtPfeil" data-d="' + (i > 0 ? tage[i - 1] : "") + '"' + (i > 0 ? "" : " disabled") + ' title="Vorheriger Renntag">‹</button>';
+    teil.forEach(function (t) {
+      var rr = R.filter(function (r) { return r.b === b && r.d === t; }), n = rfAktiv() ? rr.filter(rfOk).length : rr.length;
+      var fertig = rr.length && rr.every(function (r) { return r.erg; });
+      html += '<button class="rtTag' + (t === d ? " on" : "") + (fertig ? " fertig" : "") + '" data-d="' + t + '"><b>' + wtag(t) + " " + fmtD(t) + "</b><small>" + n + " Rennen" + (fertig ? " · ✓" : "") + "</small></button>";
+    });
+    html += '<button class="sec rtPfeil" data-d="' + (i >= 0 && i < tage.length - 1 ? tage[i + 1] : "") + '"' + (i >= 0 && i < tage.length - 1 ? "" : " disabled") + ' title="Nächster Renntag">›</button>';
+    $("rTage").innerHTML = html;
+    $("rTage").querySelectorAll("button[data-d]").forEach(function (k) {
+      k.onclick = function () { if (!k.dataset.d) return; rtTagOptionen(k.dataset.d); RT = { nr: null, alle: false }; zeigeRenntag(); };
+    });
+    var on = $("rTage").querySelector(".rtTag.on"); if (on && on.scrollIntoView) try { on.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {}
+  }
   function rtTagOptionen(wunsch) {
-    var tage = tageFuer($("rStadt").value), h = heuteISO(), w = wunsch;
+    var tage = tageGefiltert($("rStadt").value), h = heuteISO(), w = wunsch;
     if (!w || tage.indexOf(w) < 0) w = tage.filter(function (d) { return d >= h; }).pop() || tage[0]; // nächster Renntag, sonst der letzte
     opt($("rTag"), tage.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), w);
   }
@@ -455,7 +506,7 @@
     return { b: bs[0] || "", d: d };
   }
   function rtWaehle(b, d, nr, alle) { // von außen (Aktuelle Rennen, Stadt-Knöpfe, Link) einen Renntag öffnen
-    if (b && b !== $("rStadt").value) { stadtOptionenNachLand($("rStadt"), b); }
+    if (b && b !== $("rStadt").value) { stadtOptionenNachLand($("rStadt"), b); rtMonatOptionen(); }
     rtTagOptionen(d);
     RT = { nr: nr || null, alle: !!alle };
     zeigeRenntag();
@@ -463,13 +514,18 @@
   function renntageInit() {
     var s0 = rtStandardStadt();
     stadtOptionenNachLand($("rStadt"), s0.b);
-    $("rStadt").onchange = function () { rtTagOptionen($("rTag").value); RT = { nr: null, alle: false }; zeigeRenntag(); };
+    $("rStadt").onchange = function () { rtMonatOptionen(); rtTagOptionen($("rTag").value); RT = { nr: null, alle: false }; zeigeRenntag(); };
+    [["rMonat", "monat"], ["rArt", "art"], ["rDist", "dist"]].forEach(function (f) {
+      $(f[0]).onchange = function () { RF[f[1]] = this.value; rtTagOptionen($("rTag").value); RT = { nr: null, alle: false }; zeigeRenntag(); };
+    });
+    $("rFilterWeg").onclick = function () { RF = { monat: "", art: "", dist: "" }; $("rArt").value = ""; $("rDist").value = ""; rtMonatOptionen(); rtTagOptionen($("rTag").value); zeigeRenntag(); };
     $("rTag").onchange = function () { RT = { nr: null, alle: false }; zeigeRenntag(); };
     $("rPlaetze").onchange = zeigeRenntag;
     var qs = new URLSearchParams(location.search), ht = (location.hash || "").slice(1).split("/");
     if (ht[0] === "renntage" && ht[1]) { stadtOptionenNachLand($("rStadt"), ht[1]); rtTagOptionen(ht[2]); RT = { nr: ht[3] && ht[3] !== "alle" ? +ht[3] : null, alle: ht.indexOf("alle") > 2 }; }
     else if (qs.get("stadt")) { stadtOptionenNachLand($("rStadt"), qs.get("stadt")); rtTagOptionen(qs.get("tag")); }
     else rtTagOptionen(s0.d);
+    rtMonatOptionen();
     // Regler
     $("regler").innerHTML = REGLER.map(function (g) {
       return '<label>' + g[1] + ' <span><input type="range" min="' + g[2] + '" max="' + g[3] + '" id="c_' + g[0] + '" value="' + CFG[g[0]] + '"> <b id="v_' + g[0] + '">' + CFG[g[0]] + "</b></span></label>";
@@ -485,14 +541,18 @@
     var b = $("rStadt").value, d = $("rTag").value, np = +$("rPlaetze").value;
     // nie mehrere Städte mischen: ohne Stadt keine Rennen
     var tag = b ? R.filter(function (r) { return r.d === d && r.b === b; }).sort(function (x, y) { return (x.nr || 0) - (y.nr || 0); }) : [];
+    rtKacheln();
     if (!tag.length) { $("rListe").innerHTML = '<div class="card">Für diese Auswahl gibt es noch keine Rennen. Türkische Rennen kommen automatisch alle 3 Stunden.</div>'; return; }
     var r0 = tag[0], naechst = d === heuteISO() ? naechstesRennen(tag, -3) : null;
-    var wahl = RT.nr && tag.filter(function (r) { return r.nr === RT.nr; })[0] || naechst || tag[0];
+    var wahl = RT.nr && tag.filter(function (r) { return r.nr === RT.nr; })[0] || (rfAktiv() && tag.filter(rfOk)[0]) || naechst || tag[0];
     // andere Städte am selben Tag: nur als Knöpfe zum Wechseln, nie darunter gemischt
     var andere = {}; R.forEach(function (r) { if (r.d === d && r.b !== b) andere[r.b] = r; });
     var aKeys = Object.keys(andere).sort(function (x, y) { return andere[x].land === andere[y].land ? String(BAHN_NAME[x]).localeCompare(String(BAHN_NAME[y]), "tr") : andere[x].land === "tr" ? -1 : 1; });
     var html = '<div class="card akKopf"><div class="ortKopf">' + ortDatum(r0) + '</div><div class="hint"><span>' + tag.length + ' Rennen</span> · <span>Nur Rennen dieser einen Stadt. Rennen-Nummer antippen.</span></div>' +
-      rennKnoepfe(tag, wahl, RT.alle, naechst) +
+      rennKnoepfe(tag, wahl, RT.alle, naechst).replace(/class="akK ([^"]*)" data-nr="(\d+)"/g, function (m, c, nr) {
+        var r = tag.filter(function (x) { return String(x.nr) === nr; })[0];
+        return rfAktiv() && r && !rfOk(r) ? 'class="akK aus ' + c + '" title="passt nicht zum Filter" data-nr="' + nr + '"' : m;
+      }) +
       (aKeys.length ? '<div class="auchHeute"><span>Am selben Tag auch:</span> ' + aKeys.map(function (k) { return '<button class="sec rtOrt" data-b="' + esc(k) + '">' + (FLAGGE[andere[k].land] || "") + " " + esc(BAHN_NAME[k] || andere[k].bn) + "</button>"; }).join("") + "</div>" : "") +
       "</div>";
     (RT.alle ? tag : [wahl]).forEach(function (r) {
@@ -518,11 +578,25 @@
               pp.join("") + td(x.erw.toFixed(1)) + (r.erg ? td(p.pl ? "<b>" + p.pl + "</b>" : (p.st === "nichtstarter" ? "NS" : "–"), p.pl || 99) + td(p.gy ? p.gy.toFixed(2) : "–", p.gy || 999) : "") + "</tr>";
           })) + "</div></div>";
     });
+    if (!RT.alle) { // Vorheriges / Nächstes Rennen (am Tagesende: Renntag davor / danach in derselben Stadt)
+      var iw = tag.indexOf(wahl), tg = tageGefiltert(b), it = tg.indexOf(d); // tg ist absteigend sortiert
+      var vor = iw > 0 ? ["nr", tag[iw - 1].nr, "‹ Vorheriges Rennen"] : it >= 0 && it < tg.length - 1 ? ["tag", tg[it + 1], "‹ Vorheriger Renntag"] : null;
+      var nach = iw < tag.length - 1 ? ["nr", tag[iw + 1].nr, "Nächstes Rennen ›"] : it > 0 ? ["tag", tg[it - 1], "Nächster Renntag ›"] : null;
+      function nk(x, fallback) { return x ? '<button class="sec rtSchritt" data-art="' + x[0] + '" data-w="' + esc(String(x[1])) + '">' + x[2] + "</button>" : '<button class="sec" disabled>' + fallback + "</button>"; }
+      html += '<div class="rtNav">' + nk(vor, "‹ Vorheriges Rennen") + nk(nach, "Nächstes Rennen ›") + "</div>";
+    }
     html += '<p class="hint">Matrix = Gagnant-Score 0–100 (A ab 78, B ab 68, K.O. = auf diesem Boden mehrfach chancenlos). Maus auf den Score zeigt die 6 Kategorien und fehlende Daten. P1, P2 … = Wahrscheinlichkeit für genau diesen Platz. Ohne Laufstil- und Sektionaldaten ersetzt die Formkurve die Kategorie „Rennverlauf“.</p>';
     $("rListe").innerHTML = html;
     $("rListe").querySelectorAll("table").forEach(sortierbar);
     $("rListe").querySelectorAll("button.akK").forEach(function (k) {
       k.onclick = function () { RT = k.dataset.nr === "alle" ? { nr: null, alle: !RT.alle } : { nr: +k.dataset.nr, alle: false }; zeigeRenntag(); rtHashSetzen(); };
+    });
+    $("rListe").querySelectorAll("button.rtSchritt").forEach(function (k) {
+      k.onclick = function () {
+        if (k.dataset.art === "nr") RT = { nr: +k.dataset.w, alle: false };
+        else { rtTagOptionen(k.dataset.w); RT = { nr: null, alle: false }; }
+        zeigeRenntag(); rtHashSetzen(); var c = document.querySelector("#rListe .race"); if (c && c.scrollIntoView) c.scrollIntoView({ block: "start" });
+      };
     });
     $("rListe").querySelectorAll("button.rtOrt").forEach(function (k) {
       k.onclick = function () { rtWaehle(k.dataset.b, d, null, false); rtHashSetzen(); window.scrollTo(0, 0); };

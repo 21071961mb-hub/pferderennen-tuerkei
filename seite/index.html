@@ -54,6 +54,14 @@
   .akK{background:#eef1f6;color:#14213d;padding:5px 10px;min-width:54px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
   .akK small{font-size:11px;font-weight:400} .akK.fertig{background:#e4f3e8;color:#1d7a3b} .akK.naechst{box-shadow:inset 0 0 0 2px #f08a24}
   .akK.on{background:#14213d;color:#fff}
+  .rtFilter{margin-top:6px} .rtFilter button{align-self:flex-end}
+  .rtTage{display:flex;gap:6px;overflow-x:auto;padding:8px 0 2px;align-items:stretch}
+  .rtTag{background:#eef1f6;color:#14213d;padding:6px 10px;min-width:92px;display:flex;flex-direction:column;align-items:center;line-height:1.2;flex:0 0 auto}
+  .rtTag small{font-size:11px;font-weight:400} .rtTag.on{background:#14213d;color:#fff} .rtTag.fertig:not(.on){background:#e4f3e8;color:#1d7a3b}
+  .rtPfeil{flex:0 0 auto;padding:6px 10px}
+  .rtNav{display:flex;justify-content:space-between;gap:8px;margin:10px 0;flex-wrap:wrap}
+  .rtNav button{min-width:160px} .rtNav button:disabled{opacity:.4;cursor:default}
+  .akK.aus{opacity:.35}
   .ortKopf{font-size:17px;font-weight:700} .ortTitel{font-weight:700;margin-right:6px}
   .auchHeute{margin-top:10px;font-size:13px;color:var(--muted);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
   .auchHeute button{padding:4px 10px;font-size:13px}
@@ -110,6 +118,13 @@
         <label class="f">Stadt<select id="rStadt"></select></label>
         <label class="f">Renntag<select id="rTag"></select></label>        <label class="f">Anzeige<select id="rPlaetze"><option value="5">Plätze 1–5</option><option value="3">Plätze 1–3</option><option value="8">Plätze 1–8</option></select></label>
       </div>
+      <div class="row rtFilter">
+        <label class="f">Monat<select id="rMonat"></select></label>
+        <label class="f">Rennart<select id="rArt"><option value="">Alle Rennarten</option><option value="flach">Flachrennen</option><option value="huerde">Hürdenrennen</option><option value="jagd">Jagdrennen</option><option value="gruppe">Gruppe / Listen / Grup</option><option value="ausgleich">Ausgleich / Handikap</option><option value="maiden">Maiden / Sieglose</option></select></label>
+        <label class="f">Distanz<select id="rDist"><option value="">Alle Distanzen</option><option value="kurz">kurz (unter 1400 m)</option><option value="mittel">mittel (1400–1999 m)</option><option value="lang">lang (ab 2000 m)</option></select></label>
+        <button class="sec" id="rFilterWeg" type="button">Filter zurücksetzen</button>
+      </div>
+      <div id="rTage" class="rtTage"></div>
       <details id="einst">
         <summary>Modell einstellen (Gagnant-Matrix und Markt)</summary>
         <div class="sl" id="regler"></div>
