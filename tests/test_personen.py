@@ -58,6 +58,16 @@ class ZuordnungImBrowser(unittest.TestCase):
         m = self.lauf(["MÜS.KORKMAZ", "MÜSLÜM KORKMAZ", "MEHMET KORKMAZ"])
         self.assertEqual(m.get("MÜS.KORKMAZ"), "MÜSLÜM KORKMAZ")
 
+    def test_klammerzusatz_ist_kein_vorname(self):
+        # yenibeygir schreibt manche Jockeys mit Zusatz in Klammern; TJK kürzt auf "O.YILDIZ"
+        m = self.lauf(["O.YILDIZ", "ONUR (FİLİTOĞLU) YILDIZ", "ALİ YILDIZ", "TOLGA YILDIZ"])
+        self.assertEqual(m.get("O.YILDIZ"), "ONUR (FİLİTOĞLU) YILDIZ")
+        self.assertNotIn("ONUR (FİLİTOĞLU) YILDIZ", m)
+
+    def test_klammer_macht_nichts_mehrdeutig_eindeutig(self):
+        m = self.lauf(["O.YILDIZ", "ONUR (FİLİTOĞLU) YILDIZ", "OĞUZ YILDIZ"])
+        self.assertNotIn("O.YILDIZ", m)
+
 
 if __name__ == "__main__":
     unittest.main()

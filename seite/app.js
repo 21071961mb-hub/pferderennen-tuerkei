@@ -101,6 +101,7 @@
   // ein passender Kandidat existiert (gleicher Nachname, gleich viele Vornamen, jeder Vorname beginnt mit dem Kürzel).
   // Früher galt "erster Buchstabe + Nachname" – dabei wurden z. B. Mehmet, Müslüm und Mehmet Salih Çelik eine Person.
   function personTeile(k) {
+    k = k.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim(); // Zusatz in Klammern ("ONUR (FİLİTOĞLU) YILDIZ") ist kein Vorname
     if (k.indexOf(".") >= 0) { var a = k.split(".").map(function (x) { return x.trim(); }).filter(Boolean); return { voll: false, nach: a[a.length - 1], vor: a.slice(0, -1) }; }
     var w = k.split(/\s+/).filter(Boolean); return { voll: true, nach: w[w.length - 1], vor: w.slice(0, -1) };
   }
