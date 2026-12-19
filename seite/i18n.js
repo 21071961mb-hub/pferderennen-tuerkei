@@ -382,6 +382,7 @@
       "Veri: $2 – $3 arası $1 koşu. Jokey ve antrenör: bindikleri veya hazırladıkları atların ikramiyeleri toplamı.", "Data: $1 races from $2 to $3. Jockeys and trainers: sum of the prizes of the horses they rode or trained."],
     [/^Nur die ersten 500 von (\d+)\.$/, "$1 kayıttan sadece ilk 500 gösteriliyor.", "Only the first 500 of $1."],
     [/^Quelle: yenibeygir\.com(.*)$/, "Kaynak: yenibeygir.com$1", "Source: yenibeygir.com$1"],
+    [/^Quelle: (deutscher-galopp\.de|turfsport\.de)(.*)$/, "Kaynak: $1$2", "Source: $1$2"],
     [/^Türkei: Stand (.+) \(TJK-Dateien, mit hochladen\.ps1\)$/, "Türkiye: güncelleme $1 (TJK dosyaları, hochladen.ps1 ile)", "Turkey: updated $1 (TJK files, via hochladen.ps1)"],
     [/^(.*)Rennen (\d+)$/, "$1$2. koşu", "$1Race $2"],
     [/^in (\d+) min$/, "$1 dk sonra", "in $1 min"],
