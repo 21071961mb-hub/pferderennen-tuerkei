@@ -41,6 +41,7 @@
     D0.namen = D0.namen || {};
     Object.keys(T.namen || {}).forEach(function (k) { if (!D0.namen[k]) D0.namen[k] = T.namen[k]; });
     D0.trStand = T.stand;
+    D0.trLive = T.live_stand;
     D0.pruefung = T.pruefung || {};
   }
   // Jahres-Archiv (inhalt/tr_archiv.bin, einmalig nachgeladen, ändert sich nicht) unter die aktuellen Rennen legen.
@@ -123,6 +124,7 @@
     });
     D0.rennen.sort(function (a, b) { return (a.d + a.b + (a.z || "")).localeCompare(b.d + b.b + (b.z || "")); });
     D0.deStand = E.stand;
+    D0.deLive = E.live_stand;
   }
   function deLadenStart(fertig) {
     var E = window.DE_AKTUELL || null, code = zugangscode();
@@ -774,7 +776,7 @@
         .sort(function (a, b) { return (b.m.roi == null ? -9 : b.m.roi) - (a.m.roi == null ? -9 : a.m.roi); });
       html += '<div class="tablewrap" style="flex:1 1 300px;max-height:320px;overflow:auto">' + tabelle([[dm[0], "l"], ["gewertet"], ["Trefferquote"], ["ROI"]], z.map(function (x) {
         var wenig = x.m.gew + x.m.tq < 30;
-        return '<tr' + (wenig ? ' class="muted"' : "") + ">" + td((x.ld === "tr" ? "🇹🇷 " : "🇩🇪 ") + esc(x.k.split("|")[1]), null, "l") + td(x.m.gew + x.m.tq) + td(x.m.quote == null ? "–" : pct(x.m.quote, 1), x.m.quote) + td(roiHtml(x.m.roi), x.m.roi) + "</tr>";
+        return '<tr' + (wenig ? ' class="muted"' : "") + ">" + td((x.ld === "tr" ? "🇹🇷" : "🇩🇪") + " <span>" + esc(x.k.split("|")[1]) + "</span>", null, "l") + td(x.m.gew + x.m.tq) + td(x.m.quote == null ? "–" : pct(x.m.quote, 1), x.m.quote) + td(roiHtml(x.m.roi), x.m.roi) + "</tr>";
       })) + "</div>";
     });
     html += "</div>";
@@ -883,6 +885,9 @@
     var info = [];
     if (D.deStand && LAND !== "tr") info.push("Deutschland: Stand " + esc(D.deStand) + " (deutscher-galopp.de, automatisch alle 3 Stunden)");
     if (LAND !== "de") { if (D.trStand) info.push("Türkei: Stand " + esc(D.trStand) + " (yenibeygir.com, automatisch alle 3 Stunden)"); info.push("Türkei: Stand " + esc(D.stand) + " (TJK-Dateien, mit hochladen.ps1)"); }
+    // Ergebnisse am Renntag: GitHub sieht tagsüber etwa alle 15 Minuten nach (scripts/live.py), nur endgültige Ergebnisse
+    var live = [D.trLive, D.deLive].filter(Boolean).sort().pop();
+    info.push("Ergebnisse am Renntag: etwa 20–40 Minuten nach dem Start, nur endgültige" + (live ? " (zuletzt " + esc(live) + ")" : ""));
     $("aInfo").innerHTML = info.map(function (t) { return "<span>" + t + "</span>"; }).join("<br>");
   }
   function aktuellZeigen() {
