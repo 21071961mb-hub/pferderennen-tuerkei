@@ -627,19 +627,10 @@
     var min = Math.round((st - jetzt) / 60000);
     return min > 0 ? ' <span class="pill pA">in ' + (min >= 60 ? Math.floor(min / 60) + " h " + (min % 60) + " min" : min + " min") + "</span>" : ' <span class="pill pX">läuft / gelaufen</span>';
   }
-  function aktuellPasst(r) {
-    var zr = $("aZeit").value, h = heuteISO();
-    if (zr === "heute") return r.d === h;
-    if (zr === "morgen") return r.d === heuteISO(1);
-    if (zr === "kommend") return r.d >= h;
-    return r.d < h && r.d >= heuteISO(-7);
-  }
   function aktuellInit() {
-    $("aZeit").onchange = $("aStadt").onchange = function () { aktuellZeigen(); };
+    $("aStadt").onchange = function () { aktuellZeigen(); };
     $("aNeu").onclick = function () { location.reload(); };
     stadtOptionen($("aStadt"), true, "");
-    var h = heuteISO();
-    $("aZeit").value = R.some(function (r) { return r.d === h; }) ? "heute" : R.some(function (r) { return r.d >= h; }) ? "kommend" : "zuletzt";
   }
   // Ansicht: Übersicht (Kacheln je Land · Stadt · Tag) oder ein Renntag mit Knöpfen je Rennen
   var AK = { b: "", d: "", nr: null, alle: false };
@@ -666,30 +657,45 @@
     var st = $("aStadt").value;
     if (AK.b && AK.d) { var tag = R.filter(function (r) { return r.b === AK.b && r.d === AK.d; }); if (tag.length) return renntagAnsicht(tag); AK = { b: "", d: "", nr: null, alle: false }; }
     $("aFilter").style.display = "";
-    var liste = R.filter(function (r) { return aktuellPasst(r) && (!st || r.b === st); });
+    // Übersicht (vereinbart): Heute / Morgen / Nächste Tage, darin je Land → Stadt. Ältere Ergebnisse stehen unter „Renntage & Prognose“.
+    var h = heuteISO(), m = heuteISO(1);
+    var liste = R.filter(function (r) { return r.d >= h && (!st || r.b === st); });
     var gruppen = {};
     liste.forEach(function (r) { var k = r.d + "|" + r.b; (gruppen[k] = gruppen[k] || []).push(r); });
     var keys = Object.keys(gruppen).sort(function (a, b) {
-      var x = a.split("|"), y = b.split("|"), h = heuteISO(), zr = $("aZeit").value;
-      if (x[0] !== y[0]) return zr === "zuletzt" ? y[0].localeCompare(x[0]) : x[0].localeCompare(y[0]);
+      var x = a.split("|"), y = b.split("|");
+      if (x[0] !== y[0]) return x[0].localeCompare(y[0]);
       var lx = gruppen[a][0].land, ly = gruppen[b][0].land; if (lx !== ly) return lx === "tr" ? -1 : 1;
       return (gruppen[a][0].z || "").localeCompare(gruppen[b][0].z || "");
     });
-    if (!keys.length) { $("aOut").innerHTML = '<div class="card"><p>Für diese Auswahl gibt es keine Rennen.</p><p>Die Daten kommen automatisch, sobald das Programm veröffentlicht ist.</p></div>'; return; }
-    var html = "", letzterTag = null;
-    keys.forEach(function (k) {
-      var rs = gruppen[k].slice().sort(function (a, b) { return (a.nr || 0) - (b.nr || 0); }), r0 = rs[0];
-      if (r0.d !== letzterTag) { html += (letzterTag ? "</div>" : "") + "<h2>" + wtag(r0.d) + " " + fmtD(r0.d) + (r0.d === heuteISO() ? " · Heute" : r0.d === heuteISO(1) ? " · Morgen" : "") + '</h2><div class="akKacheln">'; letzterTag = r0.d; }
-      var fertig = rs.filter(function (r) { return r.erg; }).length, naechst = rs.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > -5); })[0];
-      var zeiten = rs.map(function (r) { return r.z; }).filter(Boolean).sort();
-      var status = fertig === rs.length ? '<span class="pill pX">✓ alle gelaufen</span>' : naechst && minBis(naechst) != null && minBis(naechst) > 0 ? '<span class="pill pA">' + (naechst.land === "de" ? "Rennen " + naechst.nr : naechst.nr + ". Koşu") + " in " + minTxt(minBis(naechst)) + "</span>" : fertig ? '<span class="pill pB">' + fertig + "/" + rs.length + " gelaufen</span>" : "";
-      html += '<a href="#aktuell/' + esc(r0.b) + "/" + r0.d + '" class="akKachel" data-b="' + esc(r0.b) + '" data-d="' + r0.d + '"><div class="akOrt">' + (FLAGGE[r0.land] || "") + " " + esc(BAHN_NAME[r0.b] || r0.bn) + "</div>" +
-        '<div class="akZeile">' + rs.length + " Rennen" + (zeiten.length ? " · " + zeiten[0] + "–" + zeiten[zeiten.length - 1] : "") + "</div>" +
-        '<div class="akZeile">' + status + "</div></a>";
-    });
-    html += "</div>" + '<p class="hint">Tippe auf eine Karte, um nur diesen Renntag zu öffnen.</p>';
+    var aelter = '<p class="hint"><a href="#" id="akAelter">Ältere Ergebnisse → Renntage &amp; Prognose</a></p>';
+    function abschnitt(titel, inhalt) { return '<h2 class="akAbschnitt">' + titel + "</h2>" + (inhalt || '<p class="muted">Keine Rennen.</p>'); }
+    function tagKarten(tagKeys) {
+      var out = "", letztesLand = null;
+      tagKeys.forEach(function (k) {
+        var rs = gruppen[k].slice().sort(function (a, b) { return (a.nr || 0) - (b.nr || 0); }), r0 = rs[0];
+        if (r0.land !== letztesLand) { out += (letztesLand ? "</div>" : "") + '<h4 class="akLand">' + ({ tr: "🇹🇷 Türkei", de: "🇩🇪 Deutschland" }[r0.land] || r0.land) + '</h4><div class="akKacheln">'; letztesLand = r0.land; }
+        var fertig = rs.filter(function (r) { return r.erg; }).length, naechst = rs.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > -5); })[0];
+        var zeiten = rs.map(function (r) { return r.z; }).filter(Boolean).sort();
+        var status = fertig === rs.length ? '<span class="pill pX">✓ alle gelaufen</span>' : naechst && minBis(naechst) != null && minBis(naechst) > 0 ? '<span class="pill pA">' + (naechst.land === "de" ? "Rennen " + naechst.nr : naechst.nr + ". Koşu") + " in " + minTxt(minBis(naechst)) + "</span>" : fertig ? '<span class="pill pB">' + fertig + "/" + rs.length + " gelaufen</span>" : "";
+        out += '<a href="#aktuell/' + esc(r0.b) + "/" + r0.d + '" class="akKachel" data-b="' + esc(r0.b) + '" data-d="' + r0.d + '"><div class="akOrt">' + (FLAGGE[r0.land] || "") + " " + esc(BAHN_NAME[r0.b] || r0.bn) + "</div>" +
+          '<div class="akZeile">' + rs.length + " Rennen" + (zeiten.length ? " · " + zeiten[0] + "–" + zeiten[zeiten.length - 1] : "") + "</div>" +
+          '<div class="akZeile">' + status + "</div></a>";
+      });
+      return out + (letztesLand ? "</div>" : "");
+    }
+    var kH = keys.filter(function (k) { return k.split("|")[0] === h; }), kM = keys.filter(function (k) { return k.split("|")[0] === m; });
+    var kS = keys.filter(function (k) { return k.split("|")[0] > m; });
+    var html = abschnitt(wtag(h) + " " + fmtD(h) + " · Heute", tagKarten(kH)) + abschnitt(wtag(m) + " " + fmtD(m) + " · Morgen", tagKarten(kM));
+    var spaeter = "", tage = [];
+    kS.forEach(function (k) { var d = k.split("|")[0]; if (tage.indexOf(d) < 0) tage.push(d); });
+    tage.forEach(function (d) { spaeter += '<h3 class="akTag">' + wtag(d) + " " + fmtD(d) + "</h3>" + tagKarten(kS.filter(function (k) { return k.split("|")[0] === d; })); });
+    html += abschnitt("Nächste Tage", spaeter);
+    if (!keys.length) html += '<div class="card"><p>Die Daten kommen automatisch, sobald das Programm veröffentlicht ist.</p></div>';
+    html += '<p class="hint">Tippe auf eine Karte, um nur diesen Renntag zu öffnen.</p>' + aelter;
     $("aOut").innerHTML = html;
     $("aOut").querySelectorAll("a.akKachel").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); akSetzen(a.dataset.b, a.dataset.d); }; });
+    $("akAelter").onclick = function (ev) { ev.preventDefault(); zeigeTab("renntage"); };
   }
   function renntagAnsicht(tag) {
     $("aFilter").style.display = "none";
