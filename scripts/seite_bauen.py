@@ -179,7 +179,7 @@ def main() -> int:
         return 1
     # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin")
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json")
                 if (ZIEL / "inhalt" / n).exists()}
     code = os.environ.get("SEITEN_CODE", "")
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt

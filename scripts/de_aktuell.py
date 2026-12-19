@@ -430,6 +430,82 @@ def _seitentext(html: str) -> str:
     return soup.get_text("\n", strip=True)
 
 
+def endgueltig(r: dict) -> bool:
+    """deutscher-galopp.de schreibt auf jede Rennseite einen Status („Endgültiges Starterfeld“, „Ergebnis“ …).
+    Nur „Status: Ergebnis“ mit Plätzen gilt als endgültiges Ergebnis."""
+    return bool(r.get("erg")) and (r.get("status") or "").strip() == "Ergebnis"
+
+
+def einordnen(r: dict, rid: str, url: str, datum: str, eintrag: dict, ort: str | None) -> dict:
+    """Gelesene Rennseite + Angaben aus der Renntag-Liste (bzw. dem alten Stand) -> Rennen im Format von de.bin."""
+    r["id"], r["src"] = rid, url
+    r.setdefault("d", datum)
+    r.setdefault("z", eintrag.get("z"))
+    r["nr"] = eintrag.get("nr") or r.get("nr")
+    if eintrag.get("name") and (not r.get("name") or r["name"].rstrip().endswith(("...", "…"))):
+        r["name"] = eintrag["name"]  # Rennseite kürzt lange Namen, die Renntag-Liste hat den vollen
+    for k in ("kat", "dist", "preis"):  # Angaben aus der Renntag-Liste, falls die Rennseite sie nicht hat
+        if not r.get(k) and eintrag.get(k):
+            r[k] = eintrag[k]
+    r["bahn"] = (r.get("bahn") or ort or "?").strip()
+    r["b"] = slug(r["bahn"])
+    return {k: v for k, v in r.items() if v not in (None, "", [])} | {"p": r["p"]}
+
+
+# ------------------------------------------------------------------ Live am Renntag (scripts/live.py)
+LIVE_WARTE_MIN = 20
+LIVE_AUFGEBEN_MIN = 180
+
+
+def start_zeit(r: dict) -> dt.datetime | None:
+    z = r.get("z") or ""
+    if not r.get("d") or not re.fullmatch(r"\d{1,2}:\d\d", z):
+        return None
+    hh, mm = map(int, z.split(":"))
+    return dt.datetime.combine(dt.date.fromisoformat(r["d"]), dt.time(hh, mm))
+
+
+def ist_offen(r: dict, jetzt: dt.datetime, warte: int = LIVE_WARTE_MIN, aufgeben: int = LIVE_AUFGEBEN_MIN) -> bool:
+    """Heutiges Rennen ohne Ergebnis, Start mindestens `warte` Minuten vorbei (jetzt in deutscher Zeit)."""
+    s = start_zeit(r)
+    return (not r.get("erg") and s is not None and r["d"] == jetzt.date().isoformat() and bool(r.get("src"))
+            and s + dt.timedelta(minutes=warte) <= jetzt <= s + dt.timedelta(minutes=aufgeben))
+
+
+def live_ergebnisse(daten: dict, jetzt: dt.datetime, holen_=None, max_seiten: int = 12) -> list[dict]:
+    """Nur die Ergebnisseiten der heutigen Rennen laden, die auf ihr Ergebnis warten (eine Seite je Rennen).
+    Übernimmt nur „Status: Ergebnis“. Ändert `daten` direkt. Gibt die neu übernommenen Rennen zurück."""
+    holen_ = holen_ or holen
+    rennen = daten.setdefault("rennen", [])
+    neu_liste, n = [], 0
+    for i, alt in enumerate(rennen):
+        if not ist_offen(alt, jetzt) or n >= max_seiten:
+            continue
+        url = re.sub(r"s=[A-Z]$", "s=R", alt["src"])
+        n += 1
+        try:
+            r = lies_rennen(holen_(url))
+        except Exception as e:
+            print("  übersprungen:", url, e)
+            daten["fehler"] = daten.get("fehler", 0) + 1
+            continue
+        if not r.get("erg"):
+            continue
+        if not endgueltig(r):
+            print(f"  {alt.get('bahn')} R{alt.get('nr')}: Plätze da, Status „{r.get('status')}“ -> noch nicht endgültig")
+            continue
+        eintrag = {k: alt.get(k) for k in ("z", "nr", "name", "kat", "dist", "preis")}
+        fertig = einordnen(r, alt["id"], url, alt["d"], eintrag, alt.get("bahn"))
+        rennen[i] = fertig
+        s = start_zeit(alt)
+        verz = round((jetzt - s).total_seconds() / 60) if s else None
+        neu_liste.append({"id": alt["id"], "b": fertig.get("b"), "nr": fertig.get("nr"), "start": alt.get("z"), "verz_min": verz})
+        einlauf = [str(p.get("nr")) for p in sorted(fertig["p"], key=lambda p: p.get("pl") or 99) if p.get("pl")][:4]
+        print(f"  {fertig.get('bahn')} R{fertig.get('nr')} ({alt.get('z')}): Ergebnis übernommen, {verz} Min nach Start – Einlauf Nr. {'-'.join(einlauf)}")
+    daten["seiten_live"] = n
+    return neu_liste
+
+
 def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
     alt_r = {r["id"]: r for r in alt.get("rennen", [])}
     neu: dict[str, dict] = {}
@@ -474,20 +550,17 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
                 r = lies_rennen(holen(url))
                 if seite == "R" and not r["p"]:
                     r = lies_rennen(holen(url[:-1] + "S"))
+                if r["erg"] and tag["d"] >= heute.isoformat() and not endgueltig(r):
+                    # am Renntag selbst nur endgültige Ergebnisse: Plätze wieder weg, als Starterliste behalten
+                    print(f"  {tag['d']} R{eintrag.get('nr')}: Ergebnis noch nicht endgültig (Status {r.get('status')}) – später")
+                    for p in r["p"]:
+                        p.pop("pl", None)
+                    r["erg"] = 0
+                    r.pop("quoten", None)
             except Exception as e:
                 print("  Rennen übersprungen:", url, e); fehler += 1; continue
-            r["id"], r["src"] = rid, url
-            r.setdefault("d", tag["d"])
-            r.setdefault("z", eintrag.get("z"))
-            r["nr"] = eintrag.get("nr") or r.get("nr")
-            if eintrag.get("name") and (not r.get("name") or r["name"].rstrip().endswith(("...", "…"))):
-                r["name"] = eintrag["name"]  # Rennseite kürzt lange Namen, die Renntag-Liste hat den vollen
-            for k in ("kat", "dist", "preis"):  # Angaben aus der Renntag-Liste, falls die Rennseite sie nicht hat
-                if not r.get(k) and eintrag.get(k):
-                    r[k] = eintrag[k]
-            r["bahn"] = (r.get("bahn") or tag.get("ort") or "?").strip()
-            r["b"] = slug(r["bahn"])
-            neu[rid] = {k: v for k, v in r.items() if v not in (None, "", [])} | {"p": r["p"]}
+            neu[rid] = einordnen(r, rid, url, tag["d"], eintrag, tag.get("ort"))
+            r = neu[rid]
             print(f"  {r['d']} {r.get('z')} {r['bahn']} R{r.get('nr')}: {len(r['p'])} Pferde{' (Ergebnis)' if r['erg'] else ''}")
     # Ältere Ergebnisse ohne Wettquoten (vor Dez. 2026 nicht gelesen): nach und nach nachholen (virtuelle Wetten)
     nach = [r for r in neu.values() if r.get("erg") and "quoten" not in r and not r.get("ohne_quoten") and r.get("src")]
@@ -520,7 +593,19 @@ def main() -> int:
         jetzt = dt.datetime.now(zoneinfo.ZoneInfo("Europe/Berlin")).replace(tzinfo=None)
     except Exception:
         jetzt = dt.datetime.utcnow() + dt.timedelta(hours=1)
-    daten = sammeln(alte_daten(pfad_json, pfad_bin, code), jetzt.date(), jetzt)
+    alt = alte_daten(pfad_json, pfad_bin, code)
+    daten = sammeln(alt, jetzt.date(), jetzt)
+    for k in ("live_log", "live_stand"):  # Protokoll der Live-Ergebnisse (scripts/live.py) behalten
+        if alt.get(k):
+            daten[k] = alt[k]
+    vorher = {r["id"] for r in alt.get("rennen", []) if r.get("erg")}
+    log = daten.setdefault("live_log", {})
+    for r in daten["rennen"]:  # heutige Ergebnisse aus diesem Lauf: Verzögerung nach dem Start merken
+        if r.get("erg") and r.get("d") == jetzt.date().isoformat() and r["id"] not in vorher and r["id"] not in log:
+            s = start_zeit(r)
+            log[r["id"]] = {"gefunden": daten["stand"], "verz_min": round((jetzt - s).total_seconds() / 60) if s else None, "lauf": "voll"}
+    if not log:
+        daten.pop("live_log")
     kommend = [r for r in daten["rennen"] if r.get("d", "") >= jetzt.date().isoformat()]
     print(f"Fertig: {len(daten['rennen'])} Rennen gesamt, {len(kommend)} heute/kommend, {daten['fehler']} Fehler")
     if not daten["rennen"]:

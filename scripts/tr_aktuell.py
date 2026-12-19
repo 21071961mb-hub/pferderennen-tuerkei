@@ -385,6 +385,13 @@ def lies_rennen(html: str, datum: str) -> tuple[str | None, list[str], list[dict
     return bahn, alle, rennen
 
 
+def endgueltig(r: dict) -> bool:
+    """Ergebnis ist endgültig, wenn Plätze UND die Ganyan-Ausschüttung da sind. TJK zahlt erst auf das
+    bestätigte Ergebnis aus (nach Einspruch/Zielfoto); yenibeygir zeigt keinen eigenen Status
+    („kesinleşti“) an. Die Ausschüttung ist deshalb unser Zeichen für „endgültig“."""
+    return bool(r.get("erg")) and any(str(z[0]).strip().upper() == "GANYAN" for z in (r.get("bs") or []))
+
+
 # ------------------------------------------------------------------ in das Format der Seite bringen
 def fertig_machen(r: dict, bahn: str, datum: str, quelle: str, alt: dict | None) -> dict:
     """Rennen im Format von window.DATEN.rennen. Programmdaten (Form, Box, KGS) aus dem alten Stand behalten."""
@@ -440,6 +447,9 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None, zurueck: 
     def uebernehmen(bahn: str, datum: str, rennen: list[dict], pfad: str) -> int:
         n = 0
         for r in rennen:
+            if datum >= heute.isoformat() and r.get("erg") and not endgueltig(r):
+                print(f"  {datum} {bahn} R{r.get('nr')}: Ergebnis noch vorläufig (keine Ganyan-Ausschüttung) – später")
+                continue  # am Renntag selbst nur endgültige Ergebnisse
             alt_ = nach_bahn_nr(datum, bahn, r.get("nr"))
             fertig = fertig_machen(r, bahn, datum, pfad, alt_)
             if alt_ and alt_["id"] != fertig["id"]:
@@ -539,6 +549,85 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None, zurueck: 
             "rennen": rennen, "namen": namen, "tage": tage, "fehler": fehler, "seiten": laden.n}
 
 
+# ------------------------------------------------------------------ Live am Renntag (scripts/live.py)
+LIVE_WARTE_MIN = 20       # frühestens so lange nach dem Start nach dem Ergebnis sehen
+LIVE_AUFGEBEN_MIN = 180   # danach übernimmt wieder der 3-Stunden-Lauf (z. B. abgesagtes Rennen)
+
+
+def start_zeit(r: dict) -> dt.datetime | None:
+    z = r.get("z") or ""
+    if not r.get("d") or not re.fullmatch(r"\d{1,2}:\d\d", z) or z == "00:00":
+        return None
+    hh, mm = map(int, z.split(":"))
+    return dt.datetime.combine(dt.date.fromisoformat(r["d"]), dt.time(hh, mm))
+
+
+def ist_offen(r: dict, jetzt: dt.datetime, warte: int = LIVE_WARTE_MIN, aufgeben: int = LIVE_AUFGEBEN_MIN) -> bool:
+    """Heutiges Rennen ohne Ergebnis, Start ist mindestens `warte` Minuten vorbei (jetzt in Türkei-Zeit)."""
+    s = start_zeit(r)
+    return (not r.get("erg") and s is not None and r["d"] == jetzt.date().isoformat()
+            and s + dt.timedelta(minutes=warte) <= jetzt <= s + dt.timedelta(minutes=aufgeben))
+
+
+def live_ergebnisse(daten: dict, jetzt: dt.datetime, laden=None) -> list[dict]:
+    """Nur die Ergebnisseiten der heutigen Bahnen laden, auf denen ein Rennen auf sein Ergebnis wartet.
+    Übernimmt nur endgültige Ergebnisse (siehe endgueltig). Ändert `daten` direkt.
+    Gibt die neu übernommenen Rennen zurück: [{"id", "b", "nr", "start", "verz_min"}]."""
+    laden = laden or Lader(10)
+    heute = jetzt.date().isoformat()
+    rennen = daten.setdefault("rennen", [])
+    namen = daten.setdefault("namen", {})
+    bahnen = sorted({r["b"] for r in rennen if ist_offen(r, jetzt) and r.get("b") in BAHNEN})
+    neu_liste = []
+    for b in bahnen:
+        pfad = f"/{tr_datum(heute)}/{b}/sonuclar"
+        try:
+            _, _, gelesen = lies_rennen(laden(pfad), heute)
+        except Grenze:
+            break
+        except Exception as e:
+            print("  übersprungen:", pfad, e)
+            daten["fehler"] = daten.get("fehler", 0) + 1
+            continue
+        for r in gelesen:
+            idx = next((i for i, x in enumerate(rennen) if x.get("d") == heute and x.get("b") == b and x.get("nr") == r.get("nr")), None)
+            alt = rennen[idx] if idx is not None else None
+            if alt is None or alt.get("erg") or not r.get("erg"):
+                continue
+            if not endgueltig(r):
+                print(f"  {BAHNEN[b]} R{r.get('nr')}: Plätze da, aber noch keine Ganyan-Ausschüttung -> noch vorläufig")
+                continue
+            fertig = fertig_machen(r, b, heute, pfad, alt)
+            fertig["id"] = alt["id"]  # Rennen-ID nie ändern (virtuelle Wetten verweisen darauf)
+            for p in fertig["p"]:
+                for k, n in (("j", "jn"), ("t", "tn")):
+                    if p.get(k) and p.get(n):
+                        namen[p[k]] = p[n]
+                    p.pop(n, None)
+            rennen[idx] = fertig
+            s = start_zeit(alt)
+            verz = round((jetzt - s).total_seconds() / 60) if s else None
+            neu_liste.append({"id": alt["id"], "b": b, "nr": r.get("nr"), "start": alt.get("z"), "verz_min": verz})
+            # öffentliches Log: nur Startnummern, keine Namen
+            einlauf = [str(p.get("nr")) for p in sorted(fertig["p"], key=lambda p: p.get("pl") or 99) if p.get("pl")][:4]
+            print(f"  {BAHNEN[b]} R{r.get('nr')} ({alt.get('z')}): Ergebnis übernommen, {verz} Min nach Start – Einlauf Nr. {'-'.join(einlauf)}")
+    daten["seiten_live"] = laden.n
+    return neu_liste
+
+
+def ergebnis_protokoll(alt: dict, daten: dict, jetzt: dt.datetime, lauf: str = "voll") -> None:
+    """Heutige Rennen, die in diesem Lauf ihr Ergebnis bekommen haben, mit Verzögerung nach dem Start merken."""
+    vorher = {r["id"] for r in alt.get("rennen", []) if r.get("erg")}
+    stempel = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    log = daten.setdefault("live_log", {})
+    for r in daten.get("rennen", []):
+        if r.get("erg") and r.get("d") == jetzt.date().isoformat() and r["id"] not in vorher and r["id"] not in log:
+            s = start_zeit(r)
+            log[r["id"]] = {"gefunden": stempel, "verz_min": round((jetzt - s).total_seconds() / 60) if s else None, "lauf": lauf}
+    if not log:
+        daten.pop("live_log", None)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default=str(ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"))
@@ -565,6 +654,10 @@ def main() -> int:
     daten = sammeln(alt, jetzt.date(), jetzt, Lader(a.max), a.zurueck)
     daten["namen"] = {**alt_namen, **daten["namen"]}
     daten["schluessel"] = SCHLUESSEL
+    for k in ("live_log", "live_stand"):  # Protokoll der Live-Ergebnisse (scripts/live.py) behalten
+        if alt.get(k):
+            daten[k] = alt[k]
+    ergebnis_protokoll(alt, daten, jetzt)
     if alt.get("pruefung"):  # Gegenprüfung (tr_check.py) behalten, sie wird danach erneuert
         ids = {r["id"] for r in daten["rennen"]}
         daten["pruefung"] = {k: v for k, v in alt["pruefung"].items() if k in ids}
