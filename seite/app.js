@@ -993,7 +993,7 @@
   }
   function eigeneTipps() { try { return JSON.parse(localStorage.getItem("pr-tahmin") || "[]"); } catch (e) { return []; } }
   function alleTipps() { return ((YO.d && YO.d.tipps) || []).concat(eigeneTipps()); }
-  function quelleVon(t) { return t.q === "istinyeganyan.com" ? "ist" : t.q === "bankocu.net" ? "bk" : t.q === "yenibeygir.com" ? "kup" : "eigen"; }
+  function quelleVon(t) { return t.q === "istinyeganyan.com" ? "ist" : t.q === "bankocu.net" ? "bk" : t.q === "yenibeygir.com" ? "kup" : t.q === "ganyantime2.com" ? "gt" : "eigen"; }
   function yorumInit() {
     yorumLaden(function () {
       var tage = {}; alleTipps().forEach(function (t) { (tage[t.b] = tage[t.b] || {})[t.d] = 1; });
@@ -1008,7 +1008,7 @@
   }
   function yorumZeigen() {
     var b = $("yStadt").value, d = $("yTag").value, Y = YO.d;
-    $("yInfo").innerHTML = Y ? "<span>Stand " + esc(Y.stand) + "</span> · <span>Quellen: istinyeganyan.com (alle Rubriken = 1 Quelle), bankocu.net (Modell), yenibeygir.com (Kupons)</span>" : "";
+    $("yInfo").innerHTML = Y ? "<span>Stand " + esc(Y.stand) + "</span> · <span>Quellen: istinyeganyan.com (alle Rubriken = 1 Quelle), bankocu.net (Modell), ganyantime2.com (4 Autoren = 1 Quelle), yenibeygir.com (Kupons)</span>" : "";
     if (!b || !d) { $("yOut").innerHTML = '<div class="card">Noch keine Tipps geladen. Sie kommen automatisch, sobald die Quellen sie veröffentlichen (meist am Vormittag des Renntags).</div>'; return; }
     var tag = R.filter(function (r) { return r.b === b && r.d === d; }).sort(function (x, y) { return (x.nr || 0) - (y.nr || 0); });
     var tipps = alleTipps().filter(function (t) { return t.b === b && t.d === d; });
@@ -1029,28 +1029,30 @@
     var Y = YO.d || {}, M = ((Y.masse || {})[r.d + "|" + r.b] || {})[String(r.nr)] || null;
     var ist = tipps.filter(function (t) { return quelleVon(t) === "ist"; }), bk = tipps.filter(function (t) { return quelleVon(t) === "bk"; });
     var kup = tipps.filter(function (t) { return quelleVon(t) === "kup"; }), eig = tipps.filter(function (t) { return quelleVon(t) === "eigen"; });
+    var gt = tipps.filter(function (t) { return quelleVon(t) === "gt"; });
     var e = bewerte(r), proNr = {}; e.res.forEach(function (x) { proNr[x.p.nr] = x; });
     var agfSum = 0; r.p.forEach(function (p) { if (p.agf != null) agfSum += p.agf; });
     function anteil(liste, nr) { return liste.length ? liste.filter(function (t) { return t.p.indexOf(nr) >= 0; }).length / liste.length : null; }
     var zeilen = r.p.filter(function (p) { return p.nr && p.st !== "nichtstarter"; }).map(function (p) {
       var nr = p.nr, x = proNr[nr];
-      var aI = anteil(ist, nr), aB = anteil(bk, nr), aK = anteil(kup, nr);
+      var aI = anteil(ist, nr), aB = anteil(bk, nr), aK = anteil(kup, nr), aG = anteil(gt, nr);
       var aM = M && M.n ? (M.c[String(nr)] || 0) / M.n : null, aW = M && M.wn ? (M.w[String(nr)] || 0) / M.wn : null;
       var aY = aK != null && aM != null ? (aK + aM) / 2 : aK != null ? aK : aM; // yenibeygir (Top-Kuponcus + Masse) = EINE Quelle
-      var q = [aI, aB, aY].filter(function (v) { return v != null; }), kons = q.length ? q.reduce(function (s, v) { return s + v; }, 0) / q.length : null;
+      var q = [aI, aB, aG, aY].filter(function (v) { return v != null; }), kons = q.length ? q.reduce(function (s, v) { return s + v; }, 0) / q.length : null;
       var agf = p.agf != null && agfSum ? p.agf / agfSum : null, pm = x ? x.pSieg : null;
       var sMarke = tipps.some(function (t) { return t.s && t.s.indexOf(nr) >= 0; });
       var blitz = (aM != null && aM < 0.15 && aW != null && aW >= 2 * Math.max(aM, 0.02)) || (pm != null && agf != null && pm >= 0.1 && pm >= 2 * agf) || sMarke;
       var banko = tipps.filter(function (t) { return t.banko && t.banko.indexOf(nr) >= 0; }).length;
       return { p: p, kons: kons, html: "<tr>" + td("<b>" + nr + "</b>", nr) + td(esc(p.n) + (blitz ? ' <span title="Sürpriz-Kandidat">⚡</span>' : "") + (banko ? ' <span class="pill pA" title="Banko bei ' + banko + '">B×' + banko + "</span>" : ""), null, "l") +
         td(aI == null ? "–" : Math.round(aI * ist.length) + "/" + ist.length, aI == null ? -1 : aI) + td(aB == null ? "–" : aB ? "✓" : "", aB == null ? -1 : aB) +
+        td(aG == null ? "–" : Math.round(aG * gt.length) + "/" + gt.length, aG == null ? -1 : aG) +
         td(aK == null ? "–" : Math.round(aK * kup.length) + "/" + kup.length, aK == null ? -1 : aK) + td(aM == null ? "–" : pct(aM, 0), aM == null ? -1 : aM) + td(aW == null ? "–" : pct(aW, 0), aW == null ? -1 : aW) +
         (eig.length ? td(anteil(eig, nr) ? "✓" : "") : "") +
         td(kons == null ? "–" : "<b>" + pct(kons, 0) + "</b>", kons == null ? -1 : kons) + td(agf == null ? "–" : pct(agf, 0), agf == null ? -1 : agf) + td(pm == null ? "–" : pct(pm, 0), pm == null ? -1 : pm) +
         (r.erg ? td(p.pl ? "<b>" + p.pl + "</b>" : "–", p.pl || 99) : "") + "</tr>" };
     }).sort(function (a, b2) { return (b2.kons || 0) - (a.kons || 0); });
-    var kopf = [["Nr"], ["Pferd", "l"], ["İstinye"], ["BANKOCU"], ["Top-Kuponcus"], ["Masse"], ["Masse (gute Kuponcus)"]].concat(eig.length ? [["eigene"]] : []).concat([["Konsens"], ["AGF"], ["Modell"]]).concat(r.erg ? [["Ist"]] : []);
-    var nQ = [ist.length, bk.length, kup.length || (M && M.n)].filter(Boolean).length; // İstinye, BANKOCU, yenibeygir
+    var kopf = [["Nr"], ["Pferd", "l"], ["İstinye"], ["BANKOCU"], ["GanyanTime"], ["Top-Kuponcus"], ["Masse"], ["Masse (gute Kuponcus)"]].concat(eig.length ? [["eigene"]] : []).concat([["Konsens"], ["AGF"], ["Modell"]]).concat(r.erg ? [["Ist"]] : []);
+    var nQ = [ist.length, bk.length, gt.length, kup.length || (M && M.n)].filter(Boolean).length; // İstinye, BANKOCU, GanyanTime, yenibeygir
     var detail = tipps.map(function (t) { return "<tr>" + td(esc(t.y), null, "l") + td(esc(t.p.join(" – ")), null, "l") + td(esc((t.banko || []).join(", ")) || "–") + td(esc((t.s || []).join(", ")) || "–") + td(esc(t.q || "eigene"), null, "l") + "</tr>"; });
     return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.nr || "") + ". Koşu" + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + nQ + " unabhängige Quellen</span>" + (M ? "<span>" + M.n + " Kupons (Masse)</span>" : "") + "</div>" +
       '<div class="tablewrap">' + tabelle(kopf, zeilen.map(function (z) { return z.html; })) + "</div>" +

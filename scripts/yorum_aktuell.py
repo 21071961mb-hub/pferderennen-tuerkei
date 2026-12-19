@@ -7,6 +7,7 @@ Quellen (robots.txt jeweils geprüft, nur frei sichtbare Seiten, langsam: 1 Seit
 MAX_SEITEN Seiten je Lauf und Quelle-Gruppe):
   istinyeganyan.com  Tagesbeiträge je Hipodrom; jede Rubrik ("Sahanın İçinden", "Menajerin", …) = ein Yorumcu
   bankocu.net        BANKOCU-Kupon (statistisches Modell) = ein Yorumcu, Banko/Sürpriz aus der Begründung
+  ganyantime2.com    Yazar tahminleri: 4 Autoren (Initialen) mit Altılı-Kupons je Koşu = je ein Yorumcu
   yenibeygir.com     öffentliche Kupons: Masse-% je Pferd, die besten Kuponcus (Bilanz) als weitere Yorumcular
 
 Einheitliches Format eines Tipps:
@@ -33,7 +34,7 @@ from tr_aktuell import BAHNEN, tr_slug  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PAUSE = 3.0
-MAX_SEITEN = 40
+MAX_SEITEN = 50
 ARCHIV_TAGE = 90
 UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
 AYLAR = ["ocak", "subat", "mart", "nisan", "mayis", "haziran", "temmuz", "agustos", "eylul", "ekim", "kasim", "aralik"]
@@ -364,6 +365,37 @@ def bilanz_buchen(bilanz: dict, kupons: list[dict], d: str, b: str, sieg: dict, 
 
 
 # ------------------------------------------------------------------ Ablauf
+# ------------------------------------------------------------------ ganyantime2.com (Yazar tahminleri)
+def gt_url(datum: dt.date, b: str) -> str:
+    return f"https://www.ganyantime2.com/{datum:%Y/%m}/{datum.day}-{AYLAR[datum.month - 1]}-{b}-yazar-tahminleri.html"
+
+
+def gt_kupons(html: str, datum: str, b: str) -> list[dict]:
+    """Je Autor (Initialen, z. B. "İ.U") die Altılı-Kupons: Spalte je Koşu, einzelnes Pferd = Banko.
+    1. und 2. Altılı überschneiden sich (Koşu 3–6) – sammeln() legt doppelte Einträge zusammen."""
+    out = []
+    for blk in html.split('class="gt-yz-kupon')[1:]:
+        m = re.search(r"<h3[^>]*>.*?<span>([^<]{1,20})</span>", blk, re.S)
+        if not m:
+            continue
+        autor = htmlmod.unescape(m.group(1)).strip()
+        for f in blk.split('class="gt-yz-fis"')[1:]:
+            kopf = re.search(r'class="gt-yz-fis-bas">(.*?)</div>', f, re.S)
+            koerper = re.search(r'class="gt-yz-fis-g">(.*?)<div class="gt-yz-fis-alt"', f, re.S)
+            if not kopf or not koerper:
+                continue
+            nrn = [int(x) for x in re.findall(r"<span>(\d{1,2})\.", kopf.group(1))]
+            spalten = re.findall(r"<div>((?:<b>\d{1,2}</b>)+)</div>", koerper.group(1))
+            if not nrn or len(nrn) != len(spalten):
+                continue          # Aufbau unerwartet -> lieber nichts als Falsches
+            for nr, sp in zip(nrn, spalten):
+                p = [int(x) for x in re.findall(r"<b>(\d{1,2})</b>", sp)]
+                t = tipp(datum, b, nr, "GanyanTime · " + autor, "ganyantime2.com", p, banko=p if len(p) == 1 else [])
+                if t:
+                    out.append(t)
+    return out
+
+
 def sammeln(alt: dict, tr: dict, heute: dt.date, laden, felder_fn=None) -> dict:
     d0 = heute.isoformat()
     sieg, feld = sieger_karte(tr)
@@ -419,6 +451,18 @@ def sammeln(alt: dict, tr: dict, heute: dt.date, laden, felder_fn=None) -> dict:
             except Exception as e:
                 fehler += 1
                 print("  bankocu Fehler:", b, e)
+
+    # 2b) ganyantime2 (Yazar tahminleri; fehlt der Beitrag noch -> 404, beim nächsten Lauf erneut)
+    for tag in (heute, heute + dt.timedelta(days=1)):
+        for b in sorted(bahnen_am.get(tag.isoformat(), set())):
+            try:
+                ts = gt_kupons(laden(gt_url(tag, b)), tag.isoformat(), b)
+                neue += ts
+                info.append(f"ganyantime {tag} {b}: {len(ts)} Tipps")
+            except Grenze:
+                break
+            except Exception as e:
+                print("  ganyantime:", b, tag, e)
 
     # 3) yenibeygir Kupons: erst gelaufene Tage für die Bilanz nachholen, dann heute/morgen
     def yb_tag(d: str, b: str, max_seiten: int = 3) -> list[dict]:

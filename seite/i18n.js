@@ -60,7 +60,7 @@
     ["Nur Rennen dieser einen Stadt. Rennen-Nummer antippen.", "Sadece bu şehrin koşuları. Koşu numarasına dokun.", "Only races of this one city. Tap a race number."],
     ["Am selben Tag auch:", "Aynı gün ayrıca:", "Same day also:"],
     ["Tipps / Yorumcular", "Tahminler / Yorumcular", "Tips / pundits"],
-    ["Quellen: istinyeganyan.com (alle Rubriken = 1 Quelle), bankocu.net (Modell), yenibeygir.com (Kupons)", "Kaynaklar: istinyeganyan.com (tüm köşeler = 1 kaynak), bankocu.net (model), yenibeygir.com (kuponlar)", "Sources: istinyeganyan.com (all columns = 1 source), bankocu.net (model), yenibeygir.com (coupons)"],
+    ["Quellen: istinyeganyan.com (alle Rubriken = 1 Quelle), bankocu.net (Modell), ganyantime2.com (4 Autoren = 1 Quelle), yenibeygir.com (Kupons)", "Kaynaklar: istinyeganyan.com (tüm köşeler = 1 kaynak), bankocu.net (model), ganyantime2.com (4 yazar = 1 kaynak), yenibeygir.com (kuponlar)", "Sources: istinyeganyan.com (all columns = 1 source), bankocu.net (model), ganyantime2.com (4 authors = 1 source), yenibeygir.com (coupons)"],
     ["Noch keine Tipps geladen. Sie kommen automatisch, sobald die Quellen sie veröffentlichen (meist am Vormittag des Renntags).", "Henüz tahmin yok. Kaynaklar yayınlayınca otomatik gelir (genelde yarış günü öğleden önce).", "No tips loaded yet. They arrive automatically once the sources publish them (usually on the morning of race day)."],
     ["Für diesen Renntag gibt es keine Tipps.", "Bu yarış günü için tahmin yok.", "No tips for this race day."],
     ["Top-Kuponcus", "En iyi kuponcular", "Top coupon players"],

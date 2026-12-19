@@ -29,6 +29,20 @@ class YorumTest(unittest.TestCase):
         self.assertEqual(m["1"]["n"], 2)
         self.assertEqual(m["1"]["c"]["2"], 2)
 
+    def test_ganyantime(self):
+        import datetime as dt
+        self.assertEqual(y.gt_url(dt.date(2026, 12, 9), "istanbul"),
+                         "https://www.ganyantime2.com/2026/12/9-aralik-istanbul-yazar-tahminleri.html")
+        html = (Path(__file__).resolve().parent / "fixtures" / "gt" / "istanbul.html").read_text(encoding="utf-8")
+        ts = y.gt_kupons(html, "2026-12-19", "istanbul")
+        self.assertEqual(len({t["y"] for t in ts}), 4)                      # 4 Autoren
+        self.assertEqual(len(ts), 48)                                      # je 2 Altılı × 6 Koşu
+        iu = {t["nr"]: t for t in ts if t["y"] == "GanyanTime · İ.U"}
+        self.assertEqual(iu[1]["p"], [7, 2, 3, 6, 4, 1, 5])
+        self.assertEqual((iu[6]["p"], iu[6]["banko"]), ([2], [2]))
+        self.assertEqual(iu[8]["p"], [8, 13])
+        self.assertEqual(y.gt_kupons("<html>kaputt</html>", "2026-12-19", "istanbul"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
