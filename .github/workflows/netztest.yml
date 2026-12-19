@@ -1,0 +1,13 @@
+name: Netztest (vorübergehend)
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          UA="Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/10s)"
+          for u in https://bayganyan.com/agf-tablosu https://bankocu.net/program/istanbul/2026-12-19/1 https://bankocu.net/program.php; do
+            curl -s -o /tmp/x -w "%{http_code} %{size_download} $u\n" -A "$UA" -H "Accept-Language: tr-TR" "$u"; sleep 10
+          done
