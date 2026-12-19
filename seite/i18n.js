@@ -303,7 +303,23 @@
       "Dağılım tau 6 → 10, jokey & antrenör 10 → 20: kazananın log-loss değeri ayrı 4 dönemin hepsinde (02/26'ya kadar, 03–05/26, 06–08/26, 09–12/26) daha iyi, 1. tahmin daha sık kazanıyor (%22,5–23,9 → %22,9–25,1)",
       "Spread tau 6 → 10, jockey & trainer 10 → 20: log loss of the winner better in all 4 separate periods (to 02/26, 03–05/26, 06–08/26, 09–12/26), pick 1 wins more often (22.5–23.9 % → 22.9–25.1 %)"],
     ["Modell v1 (bis 18.12.2026)", "Model v1 (18.12.2026'ya kadar)", "Model v1 (until 18.12.2026)"],
-    ["✅ Treffer (Quote fehlt)", "✅ İsabet (ikramiye eksik)", "✅ Hit (payout missing)"]
+    ["✅ Treffer (Quote fehlt)", "✅ İsabet (ikramiye eksik)", "✅ Hit (payout missing)"],
+    // Gewinnsummen und Ranglisten (seit 19.12.2026)
+    ["Ranglisten", "Sıralamalar", "Rankings"],
+    ["nach Gewinnsumme", "kazanca göre", "by earnings"],
+    ["Besitzer", "At sahipleri", "Owners"],
+    ["Liste", "Liste", "List"],
+    ["Jahr", "Yıl", "Year"],
+    ["alle Jahre", "tüm yıllar", "all years"],
+    ["zuletzt", "son koşu", "last run"],
+    ["Gewinnsumme TL", "Kazanç TL", "Earnings TL"],
+    ["Gewinnsumme €", "Kazanç €", "Earnings €"],
+    ["Platz 2–5", "2.–5. sıra", "Places 2–5"],
+    ["davon berechnet", "hesaplanan kısım", "of which calculated"],
+    ["Ø je Start", "koşu başına ort.", "avg per start"],
+    ["Gewinnsumme = Rennpreise der Pferde (nicht der Anteil von Jockey oder Trainer). Türkei: 1. Preis aus dem Programm (ohne Primien), Platz 2–5 berechnet nach TJK-Yönetmelik Madde 58(2) (40 / 20 / 10 / 5 % des 1. Preises, so auch in den TJK-Programmdateien; mit * markiert). Deutschland: echte Beträge von deutscher-galopp.de. TL und € werden nie zusammengezählt.",
+      "Kazanç = atların kazandığı ikramiyeler (jokey veya antrenörün payı değil). Türkiye: programdaki 1. ikramiye (primler hariç), 2.–5. sıra TJK Yönetmeliği Madde 58(2)'ye göre hesaplandı (1. ikramiyenin %40 / %20 / %10 / %5'i, TJK program dosyalarında da böyle; * ile işaretli). Almanya: deutscher-galopp.de'deki gerçek tutarlar. TL ve € asla toplanmaz.",
+      "Earnings = prize money of the horses (not the jockey's or trainer's share). Turkey: 1st prize from the programme (without bonuses), places 2–5 calculated per TJK regulation Article 58(2) (40 / 20 / 10 / 5 % of the 1st prize, as in the TJK programme files; marked *). Germany: real amounts from deutscher-galopp.de. TL and € are never added together."]
   ];
   var REGELN = [
     [/^Log-Loss des Siegers \(kleiner = besser\) und wie oft unser Tipp 1 gewonnen hat\. Training: Rennen vor (\S+), Test: ab (\S+)\. Nur eine Änderung, die im Training UND im Test besser ist \(grün\), ist ein echter Hinweis – alles andere ist wahrscheinlich Überanpassung \(das Modell lernt den Zufall der Vergangenheit\)\. Zum Vergleich der Markt \(Ganyan-Schlussquote, vor dem Rennen nicht bekannt\): Training (\S+) \/ (\S+ %), Test (\S+) \/ (\S+ %)\.$/,
@@ -325,6 +341,9 @@
     [/^Deutschland: Stand (.+) \(deutscher-galopp\.de, automatisch alle 3 Stunden\)$/, "Almanya: güncelleme $1 (deutscher-galopp.de, her 3 saatte bir otomatik)", "Germany: updated $1 (deutscher-galopp.de, automatically every 3 hours)"],
     [/^Türkei: Stand (.+) \(yenibeygir\.com, automatisch alle 3 Stunden\)$/, "Türkiye: güncelleme $1 (yenibeygir.com, her 3 saatte bir otomatik)", "Turkey: updated $1 (yenibeygir.com, automatically every 3 hours)"],
     [/^Ergebnisse am Renntag: etwa 20–40 Minuten nach dem Start, nur endgültige \(zuletzt (.+)\)$/, "Yarış günü sonuçlar: starttan yaklaşık 20–40 dakika sonra, sadece kesinleşmiş olanlar (son $1)", "Race-day results: about 20–40 minutes after the start, final results only (last $1)"],
+    [/^Datenbasis: (\d+) Rennen vom (\S+) bis (\S+)( · (\d+) Starts ohne Besitzerangabe nicht gezählt)?\. Jockeys und Trainer: Summe der Preise der Pferde, die sie geritten bzw\. trainiert haben\.$/,
+      "Veri: $2 – $3 arası $1 koşu. Jokey ve antrenör: bindikleri veya hazırladıkları atların ikramiyeleri toplamı.", "Data: $1 races from $2 to $3. Jockeys and trainers: sum of the prizes of the horses they rode or trained."],
+    [/^Nur die ersten 500 von (\d+)\.$/, "$1 kayıttan sadece ilk 500 gösteriliyor.", "Only the first 500 of $1."],
     [/^Quelle: yenibeygir\.com(.*)$/, "Kaynak: yenibeygir.com$1", "Source: yenibeygir.com$1"],
     [/^Türkei: Stand (.+) \(TJK-Dateien, mit hochladen\.ps1\)$/, "Türkiye: güncelleme $1 (TJK dosyaları, hochladen.ps1 ile)", "Turkey: updated $1 (TJK files, via hochladen.ps1)"],
     [/^(.*)Rennen (\d+)$/, "$1$2. koşu", "$1Race $2"],

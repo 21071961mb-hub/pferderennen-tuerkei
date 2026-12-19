@@ -30,6 +30,7 @@
       tjk.p.forEach(function (p) {
         var q = yp[p.id] || (p.nr && ynr[p.nr]); if (!q) return;  // Pferde-id kann abweichen (ü/ue), dann Startnummer
         ["j", "t"].forEach(function (f) { if (q[f] && p[f] && q[f] !== p[f] && personPasst(p[f], q[f])) p[f] = q[f]; });
+        if (q.o && !p.o) p.o = q.o; // Besitzer (für Ranglisten) nur bei yenibeygir
       });
       if (!tjk.erg && r.erg) {
         var ip = {}; r.p.forEach(function (p) { ip[p.id] = p; });
@@ -112,7 +113,7 @@
         var j = pkey(p.j), t = pkey(p.t);
         if (j && !D0.namen[j]) D0.namen[j] = String(p.j).replace(/^Am\.\s*/i, "");
         if (t && !D0.namen[t]) D0.namen[t] = p.t;
-        var o = { id: "de-" + slugDe(p.n), n: p.n, nr: p.nr, box: p.box, a: p.a, kg: p.kg, j: j, t: t, o: p.o, hp: p.gag, gy: p.q, pl: p.pl, ausr: p.ausr, erl: p.erl };
+        var o = { id: "de-" + slugDe(p.n), n: p.n, nr: p.nr, box: p.box, a: p.a, kg: p.kg, j: j, t: t, o: p.o, hp: p.gag, gy: p.q, pl: p.pl, ausr: p.ausr, erl: p.erl, gw: p.gw };
         if (p.st && !p.pl) o.st = "nichtstarter";
         Object.keys(o).forEach(function (k) { if (o[k] == null || o[k] === "") delete o[k]; });
         return o;
@@ -541,6 +542,20 @@
     $("pOut").querySelectorAll("a[data-p]").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); $("pSuche").value = a.dataset.p; zeigePferde(); window.scrollTo(0, 0); }; });
   }
 
+  // ------------------------------------------------------------------ Gewinnsummen
+  // Deutschland: echte Beträge je Pferd von deutscher-galopp.de (Spalte „Gewinn“).
+  // Türkei: 1. Preis (İkramiye) aus dem Rennkopf von yenibeygir.com, ohne Primien (z. B. „+ ₺98.000“ Sahip primi);
+  // Platz 2–5 BERECHNET nach TJK-Yönetmelik Madde 58(2): 40 / 20 / 10 / 5 % des 1. Preises.
+  var TR_ANTEIL = { 1: 1, 2: 0.4, 3: 0.2, 4: 0.1, 5: 0.05 }; // geprüft an TJK-Programmdateien: 1.)490.000 2.)196.000 3.)98.000 4.)49.000 5.)24.500
+  function preisgeld(r, p) {
+    if (p.st === "nichtstarter" || p.pl == null) return null;
+    if (r.land === "de") return p.gw ? { v: p.gw, ber: 0, w: "€" } : null;
+    if (!r.preis || !TR_ANTEIL[p.pl]) return null;
+    return { v: Math.round(r.preis * TR_ANTEIL[p.pl]), ber: p.pl > 1 ? 1 : 0, w: "TL" };
+  }
+  function geldTxt(x, w) { return x ? Math.round(x).toLocaleString(window.SPRACHE === "en" ? "en-US" : "de-DE") + " " + w : "–"; }
+  var GEWINN_HINWEIS = "Gewinnsumme = Rennpreise der Pferde (nicht der Anteil von Jockey oder Trainer). Türkei: 1. Preis aus dem Programm (ohne Primien), Platz 2–5 berechnet nach TJK-Yönetmelik Madde 58(2) (40 / 20 / 10 / 5 % des 1. Preises, so auch in den TJK-Programmdateien; mit * markiert). Deutschland: echte Beträge von deutscher-galopp.de. TL und € werden nie zusammengezählt.";
+
   // ------------------------------------------------------------------ Tabs: Jockeys / Trainer / Abstammung (gleiche Logik)
   function ranglisteInit(prefix, schluessel, titel) {
     var f = $(prefix + "Filter");
@@ -562,23 +577,89 @@
         r.p.forEach(function (p) {
           if (p.st === "nichtstarter" || p.pl == null) return;
           var k = schluessel(p); if (!k) return;
-          var o = st[k] = st[k] || { n: 0, s: 0, t3: 0, ein: 0, aus: 0, bahnen: {}, fav: 0 };
+          var o = st[k] = st[k] || { n: 0, s: 0, t3: 0, ein: 0, aus: 0, bahnen: {}, fav: 0, TL: 0, EU: 0, ber: 0 };
           o.n++; if (p.pl === 1) { o.s++; o.aus += p.gy || 0; } if (p.pl <= 3) o.t3++; o.ein += 1; o.bahnen[r.b] = 1;
           if (fav && fav === p) o.fav++;
+          var g = preisgeld(r, p); if (g) { if (g.w === "€") o.EU += g.v; else { o.TL += g.v; if (g.ber) o.ber += g.v; } }
         });
       });
+      var mitTL = Object.keys(st).some(function (k) { return st[k].TL; }), mitEU = Object.keys(st).some(function (k) { return st[k].EU; });
       var z = Object.keys(st).filter(function (k) { return st[k].n >= min && (!q || (prefix === "v" ? k : name(k)).toLocaleUpperCase("tr").indexOf(q) >= 0); })
         .sort(function (a, c) { return st[c].s - st[a].s || st[c].t3 - st[a].t3; });
+      var kopf = [["#"], [prefix === "v" ? "Vater" : "Name", "l"], ["Starts"], ["Siege"], ["Sieg %"], ["Top 3"], ["Top-3 %"], ["Rendite Ganyan"], ["als Favorit"], ["Bahnen"]];
+      if (mitTL) kopf.push(["Gewinnsumme TL"]);
+      if (mitEU) kopf.push(["Gewinnsumme €"]);
       $(prefix + "Out").innerHTML = "<h2>" + titel + '</h2><p class="hint">Aus allen Ergebnissen in unseren Daten. Rendite = was 1 TL Ganyan auf jeden Start zurückgebracht hätte (100 % = plus minus null).</p>' +
-        tabelle([["#"], [prefix === "v" ? "Vater" : "Name", "l"], ["Starts"], ["Siege"], ["Sieg %"], ["Top 3"], ["Top-3 %"], ["Rendite Ganyan"], ["als Favorit"], ["Bahnen"]], z.map(function (k, i) {
+        '<p class="hint">' + GEWINN_HINWEIS + "</p>" +
+        tabelle(kopf, z.map(function (k, i) {
           var o = st[k];
           return "<tr>" + td(i + 1) + td(prefix === "v" ? esc(k) : prefix === "j" ? jName(k, LAND || null) : esc(name(k)), null, "l") + td(o.n) + td(o.s) + td(pct(o.s / o.n), o.s / o.n) + td(o.t3) + td(pct(o.t3 / o.n), o.t3 / o.n) +
-            td('<span class="' + (o.aus / o.ein >= 1 ? "ok" : "") + '">' + pct(o.aus / o.ein, 0) + "</span>", o.aus / o.ein) + td(o.fav) + td(Object.keys(o.bahnen).length) + "</tr>";
+            td('<span class="' + (o.aus / o.ein >= 1 ? "ok" : "") + '">' + pct(o.aus / o.ein, 0) + "</span>", o.aus / o.ein) + td(o.fav) + td(Object.keys(o.bahnen).length) +
+            (mitTL ? td(geldTxt(o.TL, "TL") + (o.ber ? "*" : ""), o.TL) : "") + (mitEU ? td(geldTxt(o.EU, "€"), o.EU) : "") + "</tr>";
         }));
       sortierbar($(prefix + "Out").querySelector("table"));
     }
     ["Stadt", "Boden", "Min", "Such"].forEach(function (s) { if (!$(prefix + s)) return; $(prefix + s).oninput = zeige; $(prefix + s).onchange = zeige; });
     zeige();
+  }
+
+  // ------------------------------------------------------------------ Tab: Ranglisten nach Gewinnsumme (je Land und Jahr)
+  // Pferde, Besitzer, Jockeys, Trainer. Immer nur EIN Land (TL und € nie mischen). Nutzt alle Rennen (nicht den Land-Filter oben).
+  function ranglistenInit() {
+    var laender = ["tr", "de"].filter(function (l) { return ALLE.some(function (r) { return r.land === l && r.erg; }); });
+    var NAMEN_L = { tr: "🇹🇷 Türkei", de: "🇩🇪 Deutschland" };
+    $("rgFilter").innerHTML = '<label class="f">Land<select id="rgLand">' + laender.map(function (l) { return '<option value="' + l + '">' + NAMEN_L[l] + "</option>"; }).join("") + "</select></label>" +
+      '<label class="f">Jahr<select id="rgJahr"></select></label>' +
+      '<label class="f">Liste<select id="rgArt"><option value="pferd">Pferde</option><option value="besitzer">Besitzer</option><option value="jockey">Jockeys</option><option value="trainer">Trainer</option></select></label>' +
+      '<label class="f">Suche<input type="text" id="rgSuch"></label>';
+    if (LAND && laender.indexOf(LAND) >= 0) $("rgLand").value = LAND;
+    function jahre() {
+      var j = {}; ALLE.forEach(function (r) { if (r.erg && r.land === $("rgLand").value) j[r.d.slice(0, 4)] = 1; });
+      var l = Object.keys(j).sort().reverse(), alt = $("rgJahr").value;
+      $("rgJahr").innerHTML = l.map(function (x) { return '<option value="' + x + '">' + x + "</option>"; }).join("") + '<option value="">alle Jahre</option>';
+      if (alt != null && (alt === "" || l.indexOf(alt) >= 0)) $("rgJahr").value = alt;
+    }
+    jahre();
+    $("rgLand").onchange = function () { jahre(); ranglistenZeigen(); };
+    ["rgJahr", "rgArt"].forEach(function (id) { $(id).onchange = ranglistenZeigen; });
+    $("rgSuch").oninput = ranglistenZeigen;
+    ranglistenZeigen();
+  }
+  function ranglistenZeigen() {
+    var land = $("rgLand").value, jahr = $("rgJahr").value, art = $("rgArt").value, q = $("rgSuch").value.trim().toLocaleUpperCase("tr");
+    var st = {}, nR = 0, nOhne = 0, von = "", bis = "", w = land === "de" ? "€" : "TL";
+    ALLE.forEach(function (r) {
+      if (r.land !== land || !r.erg || (jahr && r.d.slice(0, 4) !== jahr)) return;
+      nR++; if (!von || r.d < von) von = r.d; if (r.d > bis) bis = r.d;
+      r.p.forEach(function (p) {
+        if (p.st === "nichtstarter" || p.pl == null) return;
+        var k = art === "pferd" ? p.id : art === "besitzer" ? p.o : art === "jockey" ? p.j : p.t;
+        if (!k) { if (art === "besitzer") nOhne++; return; }
+        var o = st[k] = st[k] || { n: 0, s: 0, p25: 0, g: 0, ber: 0, nm: null, letzt: "" };
+        o.n++; if (p.pl === 1) o.s++; else if (p.pl <= 5) o.p25++;
+        var g = preisgeld(r, p); if (g) { o.g += g.v; if (g.ber) o.ber += g.v; }
+        if (r.d >= o.letzt) { o.letzt = r.d; if (art === "pferd") o.nm = p.n; }
+      });
+    });
+    function anzeige(k) { var o = st[k]; return art === "pferd" ? o.nm : art === "besitzer" ? k : art === "jockey" ? name(k) : name(k); }
+    var z = Object.keys(st).filter(function (k) { return st[k].g > 0 && (!q || String(anzeige(k)).toLocaleUpperCase("tr").indexOf(q) >= 0); })
+      .sort(function (a, b) { return st[b].g - st[a].g || st[b].s - st[a].s; });
+    var titel = { pferd: "Pferde", besitzer: "Besitzer", jockey: "Jockeys", trainer: "Trainer" }[art];
+    var hinweis = '<p class="hint">' + GEWINN_HINWEIS + "</p>" +
+      '<p class="hint">Datenbasis: ' + nR + " Rennen" + (von ? " vom " + fmtD(von) + " bis " + fmtD(bis) : "") + (art === "besitzer" && nOhne ? " · " + nOhne + " Starts ohne Besitzerangabe nicht gezählt" : "") +
+      ". Jockeys und Trainer: Summe der Preise der Pferde, die sie geritten bzw. trainiert haben.</p>";
+    var kopf = [["#"], [art === "pferd" ? "Pferd" : "Name", "l"], ["Starts"], ["Siege"], ["Platz 2–5"], ["Gewinnsumme " + w]];
+    if (land === "tr") kopf.push(["davon berechnet"]);
+    kopf.push(["Ø je Start"], ["zuletzt"]);
+    $("rgOut").innerHTML = "<h2><span>" + titel + "</span> <span>nach Gewinnsumme</span> · " + (land === "de" ? "🇩🇪" : "🇹🇷") + " <span>" + (jahr || "alle Jahre") + "</span></h2>" + hinweis +
+      tabelle(kopf, z.slice(0, 500).map(function (k, i) {
+        var o = st[k], nm = art === "jockey" ? jName(k, land) : esc(anzeige(k));
+        if (art === "pferd") nm = '<a href="#" class="rgPferd" data-n="' + esc(o.nm) + '">' + nm + "</a>";
+        return "<tr>" + td(i + 1) + td(nm, null, "l") + td(o.n) + td(o.s) + td(o.p25) + td(geldTxt(o.g, w) + (o.ber ? "*" : ""), o.g) +
+          (land === "tr" ? td(geldTxt(o.ber, w), o.ber) : "") + td(geldTxt(o.g / o.n, w), o.g / o.n) + td(fmtD(o.letzt), o.letzt) + "</tr>";
+      })) + (z.length > 500 ? '<p class="muted">Nur die ersten 500 von ' + z.length + ".</p>" : "");
+    sortierbar($("rgOut").querySelector("table"));
+    $("rgOut").querySelectorAll(".rgPferd").forEach(function (a) { a.onclick = function (ev) { ev.preventDefault(); zeigeTab("pferde"); $("pSuche").value = a.dataset.n; zeigePferde(); window.scrollTo(0, 0); }; });
   }
 
   // ------------------------------------------------------------------ Tab: Bahnen
@@ -1117,6 +1198,7 @@
       if (t === "trainer") ranglisteInit("t", function (p) { return p.t; }, "Trainer");
       if (t === "vater") ranglisteInit("v", function (p) { return p.v; }, "Väter (Abstammung)");
       if (t === "bahnen") bahnenZeigen();
+      if (t === "rang") ranglistenInit();
       if (t === "rueck") rueckInit();
       if (t === "hilfe") hilfe();
       if (t === "aktuell") aktuellInit();

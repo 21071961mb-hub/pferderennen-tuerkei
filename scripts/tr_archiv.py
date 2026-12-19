@@ -32,7 +32,7 @@ PAUSE = 3.5
 # Diese Felder je Pferd reichen für Statistik, Rückprüfung und Form (Rest bleibt nur im Rohstand)
 # Pferde werden als Listen in dieser Reihenfolge gespeichert (spart Platz); die id rechnet die Seite aus dem Namen
 # (app.js pferdId = pferd_id hier). Fehlende Werte = null, null am Ende weggelassen.
-PFERD_FELDER = ("n", "nr", "a", "g", "kg", "j", "t", "box", "hp", "pl", "zs", "gy", "agf", "ab", "v", "st")
+PFERD_FELDER = ("n", "nr", "a", "g", "kg", "j", "t", "box", "hp", "pl", "zs", "gy", "agf", "ab", "v", "st", "o")  # o = Besitzer (Ranglisten)
 # Von den Ausschüttungen nur, was die Rückprüfung braucht
 BAHIS_BEHALTEN = ("GANYAN", "İKİLİ", "SIRALI İKİLİ")
 RENNEN_FELDER = ("id", "d", "b", "bn", "z", "nr", "kat", "dist", "boden", "zust", "preis", "erg", "bs")
