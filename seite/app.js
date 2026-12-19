@@ -371,7 +371,7 @@
     function tage() { opt($("kTag"), tageFuer($("kStadt").value).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; })); starts(); }
     function starts() {
       var l = R.filter(function (r) { return r.b === $("kStadt").value && r.d === $("kTag").value; });
-      opt($("kStart"), l.map(function (r) { return [r.id, (r.nr || "") + ". Koşu " + r.z]; }), l.length > 6 ? l[l.length - 6].id : null);
+      opt($("kStart"), l.map(function (r) { return [r.id, (r.nr || "") + ". Koşu " + (r.z || "")]; }), l.length > 6 ? l[l.length - 6].id : null);
       zeigeKupon();
     }
     $("kStadt").onchange = tage; $("kTag").onchange = starts;
@@ -390,7 +390,7 @@
       kombis *= sel.length; chance *= abd;
       var s = r.p.find(function (p) { return p.pl === 1; }), ok = s ? sel.some(function (x) { return x.p.id === s.id; }) : null;
       if (s) { gelaufen++; if (ok) treffer++; }
-      zeilen.push("<tr>" + td(k + 1) + td((r.nr || "") + ". Koşu " + r.z) + td(sel.map(function (x) { return "<b>" + x.p.nr + "</b> " + esc(x.p.n) + ' <span class="muted small">' + pct(x.pSieg, 0) + "</span>"; }).join("<br>"), null, "l") +
+      zeilen.push("<tr>" + td(k + 1) + td((r.nr || "") + ". Koşu " + (r.z || "")) + td(sel.map(function (x) { return "<b>" + x.p.nr + "</b> " + esc(x.p.n) + ' <span class="muted small">' + pct(x.pSieg, 0) + "</span>"; }).join("<br>"), null, "l") +
         td(sel.length) + td(pct(abd, 0)) + td(s ? "<b>" + s.nr + "</b> " + esc(s.n) + (s.gy ? " (" + s.gy.toFixed(2) + ")" : "") : "noch nicht gelaufen", null, "l") + td(ok == null ? "" : ok ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>') + "</tr>");
     });
     $("kOut").innerHTML = '<div class="tiles"><div class="tile"><div class="v">' + kombis.toLocaleString("de-DE") + '</div><div class="l">Kombinationen</div></div><div class="tile"><div class="v">' +
@@ -438,7 +438,7 @@
         return '<div class="card"><h2>' + esc(m.n) + ' <span class="muted small">' + esc((m.v || "") + " – " + (m.mu || "")) + "</span></h2>" +
           '<div class="tiles"><div class="tile"><div class="v">' + l.length + '</div><div class="l">Starts (in unseren Daten)</div></div><div class="tile"><div class="v">' + s + '</div><div class="l">Siege</div></div><div class="tile"><div class="v">' + t3 + '</div><div class="l">Top 3</div></div>' +
           Object.keys(proBoden).map(function (k) { var o = proBoden[k]; return '<div class="tile"><div class="v">' + o.s + "/" + o.t3 + "/" + o.n + '</div><div class="l">' + esc(k) + ": Siege/Top3/Starts</div></div>"; }).join("") + "</div>" +
-          (m.naechste.length ? '<p class="warn">Nächster Start: ' + m.naechste.map(function (x) { return fmtD(x.r.d) + " " + esc(BAHN_NAME[x.r.b]) + " " + x.r.nr + ". Koşu (" + x.r.z + "), Box " + (x.p.box || "?"); }).join("; ") + "</p>" : "") +
+          (m.naechste.length ? '<p class="warn">Nächster Start: ' + m.naechste.map(function (x) { return fmtD(x.r.d) + " " + esc(BAHN_NAME[x.r.b]) + " " + x.r.nr + ". Koşu (" + (x.r.z || "–") + "), Box " + (x.p.box || "?"); }).join("; ") + "</p>" : "") +
           '<div class="tablewrap">' + tabelle([["Datum"], ["Bahn", "l"], ["Rennen", "l"], ["Distanz"], ["Boden"], ["Platz"], ["Starter"], ["Abstand (L)"], ["Zeit"], ["Kg"], ["Jockey", "l"], ["Ganyan"]], l.map(function (x) {
             var n = x.r.p.filter(function (p) { return p.st !== "nichtstarter"; }).length;
             return "<tr>" + td(fmtD(x.r.d), x.r.d) + td(esc(BAHN_NAME[x.r.b]), null, "l") + td(esc((x.r.nr || "") + ". " + (x.r.kat || "")), null, "l") + td(x.r.dist || "–") + td(esc(x.r.boden || "–")) +

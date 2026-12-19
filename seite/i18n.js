@@ -219,13 +219,15 @@
   var idx = lang === "tr" ? 1 : lang === "en" ? 2 : 0;
   var MAP = {};
   WOERTER.forEach(function (w) { MAP[w[0]] = w[idx]; });
-  function tr(s) {
+  function tr(s, tiefe) {
     if (!idx || !s) return s;
     var k = s.trim();
     if (MAP[k] != null) return s.replace(k, MAP[k]);
+    if ((tiefe || 0) > 3) return s;
     for (var i = 0; i < REGELN.length; i++) if (REGELN[i][0].test(k)) {
       var neu = k.replace(REGELN[i][0], REGELN[i][idx]);
-      return s.replace(k, tr(neu) === neu ? neu : tr(neu));
+      // Ergebnis ggf. weiter übersetzen (z. B. Stadtname in der Klammer); begrenzt, weil manche Regeln auf Englisch gleich bleiben ("in 5 min")
+      return s.replace(k, neu === k ? neu : tr(neu, (tiefe || 0) + 1));
     }
     return s;
   }
