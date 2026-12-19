@@ -25,6 +25,12 @@
     T.rennen.forEach(function (r) {
       var tjk = da[r.id] || da[r.b + "|" + r.d + "|" + r.nr];
       if (!tjk) { r.yb = 1; D0.rennen.push(r); return; }
+      // TJK kürzt manchmal mehrdeutig ("S.ÇELİK" für Salih und Serhat Çelik): vollen Namen von yenibeygir übernehmen
+      var yp = {}; r.p.forEach(function (p) { yp[p.id] = p; });
+      tjk.p.forEach(function (p) {
+        var q = yp[p.id]; if (!q) return;
+        ["j", "t"].forEach(function (f) { if (q[f] && p[f] && q[f] !== p[f] && personPasst(p[f], q[f])) p[f] = q[f]; });
+      });
       if (!tjk.erg && r.erg) {
         var ip = {}; r.p.forEach(function (p) { ip[p.id] = p; });
         tjk.p.forEach(function (p) { var q = ip[p.id]; if (!q) return; ["pl", "st", "ab", "zs", "gy"].forEach(function (k) { if (q[k] != null && p[k] == null) p[k] = q[k]; }); });
@@ -89,7 +95,50 @@
       .catch(function () {}).then(function () { deMischen(E); fertig(); });
   }
 
+  // Personen-Schlüssel vereinheitlichen. TJK liefert Kürzel ("M.S.ÇELİK", "MÜS.ÇELİK", "E.CANKILIÇ"),
+  // yenibeygir volle Namen ("MEHMET SALİH ÇELİK"). Ein Kürzel wird nur dann einem Namen zugeordnet, wenn genau
+  // ein passender Kandidat existiert (gleicher Nachname, gleich viele Vornamen, jeder Vorname beginnt mit dem Kürzel).
+  // Früher galt "erster Buchstabe + Nachname" – dabei wurden z. B. Mehmet, Müslüm und Mehmet Salih Çelik eine Person.
+  function personTeile(k) {
+    if (k.indexOf(".") >= 0) { var a = k.split(".").map(function (x) { return x.trim(); }).filter(Boolean); return { voll: false, nach: a[a.length - 1], vor: a.slice(0, -1) }; }
+    var w = k.split(/\s+/).filter(Boolean); return { voll: true, nach: w[w.length - 1], vor: w.slice(0, -1) };
+  }
+  // passt das Kürzel a ("M.S.ÇELİK") zum Namen b ("MEHMET SALİH ÇELİK")?
+  function personPasst(a, b) {
+    var x = personTeile(a), y = personTeile(b);
+    if (x.nach !== y.nach || x.vor.length !== y.vor.length || x.voll) return false;
+    for (var i = 0; i < x.vor.length; i++) if (y.vor[i].indexOf(x.vor[i]) !== 0) return false;
+    return true;
+  }
+  function personZuordnung(keys) {
+    var info = {}, proNach = {};
+    keys.forEach(function (k) { var t = personTeile(k); info[k] = t; (proNach[t.nach] = proNach[t.nach] || []).push(k); });
+    var map = {};
+    keys.forEach(function (k) {
+      var a = info[k]; if (a.voll || !a.vor.length) return;
+      var kand = proNach[a.nach].filter(function (c) {
+        var b = info[c]; if (c === k || b.vor.length !== a.vor.length) return false;
+        for (var i = 0; i < a.vor.length; i++) if (b.vor[i].indexOf(a.vor[i]) !== 0) return false;
+        return b.voll || b.vor.join("").length > a.vor.join("").length;
+      });
+      var voll = kand.filter(function (c) { return info[c].voll; });
+      if (voll.length === 1) map[k] = voll[0];
+      else if (!voll.length && kand.length === 1) map[k] = kand[0];
+    });
+    Object.keys(map).forEach(function (k) { var z = map[k], n = 0; while (map[z] && n++ < 5) z = map[z]; map[k] = z; });
+    return map;
+  }
+  function personenVereinheitlichen(D) {
+    ["j", "t"].forEach(function (f) {
+      var ks = {}; D.rennen.forEach(function (r) { if (r.land === "de") return; r.p.forEach(function (p) { if (p[f]) ks[p[f]] = 1; }); });
+      var map = personZuordnung(Object.keys(ks));
+      D.rennen.forEach(function (r) { if (r.land === "de") return; r.p.forEach(function (p) { if (map[p[f]]) p[f] = map[p[f]]; }); });
+    });
+  }
+  window.PR_PERSON_ZUORDNUNG = personZuordnung; // für Tests
+
   function haupt() {
+  personenVereinheitlichen(window.DATEN);
   var D = window.DATEN, ALLE = D.rennen, NAMEN = D.namen || {};
   ALLE.forEach(function (r) { if (!r.land) r.land = "tr"; });
   var LAND = ""; try { LAND = localStorage.getItem("pr-land") || ""; } catch (e) {}
@@ -642,6 +691,7 @@
     "C.LEMAIRE": ["Christophe Lemaire", "🇫🇷"], "Y.TAKE": ["Yutaka Take", "🇯🇵"], "I.ORTIZ": ["Irad Ortiz Jr.", "🇵🇷"], "F.PRAT": ["Flavien Prat", "🇫🇷"],
     "B.MURZABAYEV": ["Bauyrzhan Murzabayev", "🇰🇿"], "A.STARKE": ["Andrasch Starke", "🇩🇪"]
   };
+  function kurz(k) { k = String(k || ""); var t = k.split(/[.\s]+/).filter(Boolean); return t.length ? k[0] + "." + t[t.length - 1] : ""; }
   function falte(k) { return String(k || "").toLocaleUpperCase("tr").replace(/İ/g, "I").replace(/Ş/g, "S").replace(/Ğ/g, "G").replace(/Ü/g, "U").replace(/Ö/g, "O").replace(/Ç/g, "C").replace(/Ä/g, "A").replace(/[^A-Z.]/g, ""); }
   var STAR_F = {}; Object.keys(STARS).forEach(function (k) { STAR_F[falte(k)] = STARS[k]; });
   // Top 10 je Land: Siege der letzten 365 Tage (bei Gleichstand Top-3-Plätze)
@@ -661,7 +711,7 @@
   })();
   function jName(k, land) {
     if (!k) return "–";
-    var s = STAR_F[falte(k)], rang = null;
+    var s = STAR_F[falte(kurz(k))], rang = null;
     if (land && TOPJ[land]) rang = TOPJ[land].rang[k];
     else Object.keys(TOPJ).forEach(function (l) { var x = TOPJ[l].rang[k]; if (x && (!rang || x < rang)) rang = x; });
     var cls = s ? "jStar" : rang && rang <= 5 ? "jT5" : rang ? "jT10" : "";
@@ -674,7 +724,7 @@
   function starsZeigen() {
     var h = heuteISO(), html = '<div class="card"><h2>★ Internationale Star-Jockeys</h2><p class="hint">Jockeys, die weltweit die großen Rennen reiten. Wenn einer von ihnen in unseren Rennen sitzt, siehst du es hier und überall auf der Seite am ★.</p><div class="tablewrap">';
     var ritte = {};
-    ALLE.forEach(function (r) { r.p.forEach(function (p) { var s = STAR_F[falte(p.j)]; if (s) (ritte[s[0]] = ritte[s[0]] || []).push({ r: r, p: p }); }); });
+    ALLE.forEach(function (r) { r.p.forEach(function (p) { var s = STAR_F[falte(kurz(p.j))]; if (s) (ritte[s[0]] = ritte[s[0]] || []).push({ r: r, p: p }); }); });
     var gesehen = {};
     html += tabelle([["Jockey", "l"], ["Herkunft"], ["Ritte bei uns"], ["Siege"], ["Nächste Ritte", "l"]], Object.keys(STARS).filter(function (k) { if (gesehen[STARS[k][0]]) return false; gesehen[STARS[k][0]] = 1; return true; }).map(function (k) {
       var s = STARS[k], l = ritte[s[0]] || [], next = l.filter(function (x) { return x.r.d >= h && !x.r.erg; });

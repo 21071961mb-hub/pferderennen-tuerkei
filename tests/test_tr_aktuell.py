@@ -47,8 +47,11 @@ class TrAktuell(unittest.TestCase):
         self.assertEqual(m.tr_slug("Şanlıurfa"), "sanliurfa")
         self.assertEqual(m.pferd_id("İZMİR KARTALI"), "izmir-kartali")
         self.assertEqual(m.pferd_id("FLYING JO (IRE)"), "flying-jo")
-        self.assertEqual(m.person_key("MERT UYAR"), "M.UYAR")
-        self.assertEqual(m.person_key("F.S.M.SANSAR"), "F.SANSAR")
+        self.assertEqual(m.person_key("MERT UYAR"), "MERT UYAR")
+        self.assertEqual(m.person_key("F.S.M.SANSAR"), "F.S.M.SANSAR")
+        # verschiedene Jockeys mit gleichem Nachnamen dürfen nicht zusammenfallen
+        ks = {m.person_key(n) for n in ("MEHMET ÇELİK", "MÜSLÜM ÇELİK", "MEHMET SALİH ÇELİK")}
+        self.assertEqual(len(ks), 3)
         self.assertEqual(m.zeit_s("1.23.12"), 83.12)
         self.assertEqual(m.zahl("₺545.000"), 545000)
         self.assertEqual(m.zahl("57,5"), 57.5)
@@ -103,10 +106,10 @@ class TrAktuell(unittest.TestCase):
         self.assertEqual(r1["bn"], "Adana")
         p = {x["id"]: x for x in r1["p"]}
         # Ergebnis ergänzt, Programmdaten (Form) behalten
-        self.assertEqual((p["test-yildizi"]["pl"], p["test-yildizi"]["form"], p["test-yildizi"]["j"]), (2, "Ç8K0S2", "A.DENEME"))
-        self.assertEqual(p["test-yildizi"]["t"], "İ.HOCA")
+        self.assertEqual((p["test-yildizi"]["pl"], p["test-yildizi"]["form"], p["test-yildizi"]["j"]), (2, "Ç8K0S2", "ALİ DENEME"))
+        self.assertEqual(p["test-yildizi"]["t"], "İSMAİL HOCA")
         self.assertNotIn("jn", p["test-yildizi"])  # volle Namen nur in der Namen-Tabelle
-        self.assertEqual(d["namen"]["A.DENEME"], "ALİ DENEME")
+        self.assertEqual(d["namen"]["ALİ DENEME"], "ALİ DENEME")
         self.assertEqual(adana[1]["erg"], 0)
         self.assertIn("2026-12-19", d["tage"])
         # zweiter Lauf am nächsten Tag: Ergebnis vom 19. bleibt im Archiv, Adana-Ergebnisse sind nicht vollständig

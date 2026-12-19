@@ -38,6 +38,7 @@ TAGE_VORAUS = 2           # heute + 2 Tage Programm
 TAGE_ZURUECK = 3          # Ergebnisse der letzten 3 Tage
 ERSTLAUF_ZURUECK = 12     # erster Lauf (noch kein Archiv): weiter zurück, damit es Form-Daten gibt
 ARCHIV_TAGE = 730
+SCHLUESSEL = 2             # Version der Personen-Schlüssel (2 = voller Name bzw. volles TJK-Kürzel)
 UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
 
 # Bahn-Kürzel wie in den TJK-Daten (app.js BAHNEN). Andere Bahnen (Ausland) werden übersprungen.
@@ -105,12 +106,16 @@ def tr_upper(s: str) -> str:
 
 
 def person_key(name: str) -> str:
-    """Gleich wie seite_bauen.person_key: 'MERT UYAR' und 'M.UYAR' -> 'M.UYAR'."""
-    n = re.sub(r"\s+(AP|APR)$", "", (name or "").strip().upper())
-    if not n:
-        return ""
-    nach = re.split(r"[.\s]", n)[-1] or n
-    return f"{n[0]}.{nach}"
+    """Personen-Schlüssel: Name so vollständig wie geliefert, nur vereinheitlicht (groß, ohne AP/APR, ohne
+    Leerzeichen nach Punkten). TJK: "M.S.ÇELİK", yenibeygir: "MEHMET SALİH ÇELİK". Kürzel und volle Namen
+    führt erst die Seite zusammen, und nur wenn es eindeutig ist (app.js personZuordnung).
+    Früher: erster Buchstabe + Nachname – damit wurden verschiedene Jockeys (Mehmet / Müslüm Çelik) eine Person."""
+    n = (name or "").strip()
+    n = re.sub(r"^Am\.\s*", "", n, flags=re.I)
+    n = n.replace("i", "İ").replace("ı", "I").upper()
+    n = re.sub(r"\s+(AP|APR|JR\.?)$", "", n)
+    n = re.sub(r"\.\s+", ".", n)
+    return re.sub(r"\s+", " ", n).strip()
 
 
 def text(el) -> str:
@@ -523,9 +528,14 @@ def main() -> int:
     except Exception:
         jetzt = dt.datetime.utcnow() + dt.timedelta(hours=3)
     alt = alte_daten(pfad_json, pfad_bin, code)
+    if alt.get("rennen") and alt.get("schluessel") != SCHLUESSEL:
+        # alte Personen-Schlüssel (erster Buchstabe + Nachname) waren mehrdeutig -> Archiv neu aufbauen
+        print("Alte Personen-Schlüssel im Archiv – lade neu.")
+        alt = {"rennen": []}
     alt_namen = alt.get("namen", {})
     daten = sammeln(alt, jetzt.date(), jetzt, Lader(a.max))
     daten["namen"] = {**alt_namen, **daten["namen"]}
+    daten["schluessel"] = SCHLUESSEL
     kommend = [r for r in daten["rennen"] if r.get("d", "") >= jetzt.date().isoformat()]
     erg = [r for r in daten["rennen"] if r.get("erg")]
     print(f"Fertig: {len(daten['rennen'])} Rennen gesamt, {len(kommend)} heute/kommend, {len(erg)} mit Ergebnis, "

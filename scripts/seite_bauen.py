@@ -36,12 +36,16 @@ def alle(tabelle: str, land: str = "TR") -> list[dict]:
 
 
 def person_key(name: str) -> str:
-    """'ER.CANKILIÇ' und 'E.CANKILIÇ' sind dieselbe Person: erster Buchstabe + Nachname."""
-    n = re.sub(r"\s+(AP|APR)$", "", (name or "").strip().upper())
-    if not n:
-        return ""
-    nach = re.split(r"[.\s]", n)[-1] or n
-    return f"{n[0]}.{nach}"
+    """Personen-Schlüssel: Name so vollständig wie geliefert, nur vereinheitlicht (groß, ohne AP/APR, ohne
+    Leerzeichen nach Punkten). TJK: "M.S.ÇELİK", yenibeygir: "MEHMET SALİH ÇELİK". Kürzel und volle Namen
+    führt erst die Seite zusammen, und nur wenn es eindeutig ist (app.js personZuordnung).
+    Früher: erster Buchstabe + Nachname – damit wurden verschiedene Jockeys (Mehmet / Müslüm Çelik) eine Person."""
+    n = (name or "").strip()
+    n = re.sub(r"^Am\.\s*", "", n, flags=re.I)
+    n = n.replace("i", "İ").replace("ı", "I").upper()
+    n = re.sub(r"\s+(AP|APR|JR\.?)$", "", n)
+    n = re.sub(r"\.\s+", ".", n)
+    return re.sub(r"\s+", " ", n).strip()
 
 
 def zeit_s(text: str) -> float | None:

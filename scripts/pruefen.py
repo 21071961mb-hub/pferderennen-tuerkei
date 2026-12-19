@@ -46,7 +46,36 @@ def pruefe() -> list[str]:
     return fehler
 
 
+def doppelte_jockeys(rennen: dict[str, list[str]]) -> list[str]:
+    """Ein Jockey kann in einem Rennen nur ein Pferd reiten. {rennen_id: [jockey, ...]} -> Warnungen."""
+    w = []
+    for rid, js in sorted(rennen.items()):
+        doppelt = sorted({j for j in js if j and js.count(j) > 1})
+        if doppelt:
+            w.append(f"{rid}: Jockey mehrfach im selben Rennen: {', '.join(doppelt)} (Namen verwechselt?)")
+    return w
+
+
+def warnungen() -> list[str]:
+    import json
+    from collections import defaultdict
+    rennen: dict[str, list[str]] = defaultdict(list)
+    for pfad in sorted((ROOT / "daten").glob("*/*/starter.csv")):
+        for z in lese_csv(pfad):
+            rennen[z.get("rennen_id", "")].append((z.get("jockey") or "").strip().upper())
+    tr = ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"
+    if tr.exists():
+        try:
+            for r in json.loads(tr.read_text(encoding="utf-8")).get("rennen", []):
+                rennen["yb:" + r.get("id", "")] = [p.get("j") or "" for p in r.get("p", []) if p.get("st") != "nichtstarter"]
+        except ValueError:
+            pass
+    return doppelte_jockeys(rennen)
+
+
 def main() -> int:
+    for w in warnungen()[:50]:
+        print("WARNUNG", w)
     fehler = pruefe()
     for f in fehler[:200]:
         print("FEHLER", f)
