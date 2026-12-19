@@ -24,5 +24,9 @@ gleich(f.zeitText({ d: "2026-12-20", z: "17:45" }), "17:45", "TR ohne land");
 gleich(new Date(f.startMs({ land: "tr", d: "2026-12-20", z: "14:00" })).toISOString(), "2026-12-20T11:00:00.000Z", "startMs TR");
 gleich(new Date(f.startMs({ land: "de", d: "2026-12-20", z: "12:00" })).toISOString(), "2026-12-20T11:00:00.000Z", "startMs DE");
 gleich(f.startMs({ land: "de", d: "2026-12-20", z: "" }), null, "ohne Zeit");
+// Hongkong: ganzjährig UTC+8 -> 5 h vor der Türkei
+gleich(f.zeitTR({ land: "hk", d: "2026-12-20", z: "12:30" }), "07:30", "HK 12:30");
+gleich(f.zeitText({ land: "hk", d: "2026-12-16", z: "19:15" }), "14:15 (yerel 19:15)", "Anzeige HK Abend");
+gleich(new Date(f.startMs({ land: "hk", d: "2026-12-20", z: "12:30" })).toISOString(), "2026-12-20T04:30:00.000Z", "startMs HK");
 console.log(fehler ? fehler + " Fehler" : "Alle Zeit-Tests ok");
 process.exit(fehler ? 1 : 0);

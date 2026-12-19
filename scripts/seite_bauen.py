@@ -149,6 +149,8 @@ def main() -> int:
     # Deutschland (aktuelle Rennen): letzter lokaler Stand als Startwert; online lädt die Seite inhalt/de.bin nach
     de_pfad = ROOT / "daten" / "DE" / "aktuell.json"
     de_js = "window.DE_AKTUELL=" + (de_pfad.read_text(encoding="utf-8").strip() if de_pfad.exists() else "null") + ";"
+    hk_pfad = ROOT / "daten" / "HK" / "aktuell.json"   # Hongkong (scripts/hk_aktuell.py ohne --bin)
+    de_js += "\nwindow.HK_AKTUELL=" + (hk_pfad.read_text(encoding="utf-8").strip() if hk_pfad.exists() else "null") + ";"
     # Türkei automatisch (yenibeygir.com): lokaler Stand als Startwert; online lädt die Seite inhalt/tr.bin nach
     tr_pfad = ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"
     de_js += "\nwindow.TR_AKTUELL=" + (tr_pfad.read_text(encoding="utf-8").strip() if tr_pfad.exists() else "null") + ";"

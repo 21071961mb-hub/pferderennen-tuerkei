@@ -1,6 +1,8 @@
 # Aktuelle Rennen
 #   Türkei:      Programm und Ergebnisse von yenibeygir.com      -> online/inhalt/tr.bin
 #   Deutschland: Starterlisten und Ergebnisse von deutscher-galopp.de -> online/inhalt/de.bin
+#   Hongkong:    Rennprogramm, Ergebnisse und Toto-Dividenden von racing.hkjc.com -> online/inhalt/hk.bin
+#                (keine robots.txt-Sperre, kein Abrufverbot im HKJC-Disclaimer; 1 Seite / 3 s; Ergebnisse im vollen Lauf)
 #   Virtuelle Wetten: Tipps für heute/morgen festschreiben (einmal, nie ändern) -> online/inhalt/wetten_live.bin,
 #                     Fingerabdruck öffentlich in tipps/siegel.csv
 # beides mit dem Zugangscode verschlüsselt, danach wird die Seite neu veröffentlicht.
@@ -71,6 +73,11 @@ jobs:
         if: steps.modus.outputs.modus == 'voll'
         continue-on-error: true
         run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
+      - name: Hongkong holen
+        if: steps.modus.outputs.modus == 'voll'
+        continue-on-error: true
+        timeout-minutes: 6
+        run: python scripts/hk_aktuell.py --bin online/inhalt/hk.bin
       # 2. Quelle (bayganyan.com) sperrt GitHub (403) – läuft auf dem PC: pruefen_pc.cmd -> online/inhalt/pruef.bin
       - name: Tipps / Yorumcular (istinyeganyan, bankocu, yenibeygir-Kupons)
         if: steps.modus.outputs.modus == 'voll'
@@ -98,7 +105,7 @@ jobs:
           git add online/inhalt/*.bin online/inhalt/lauf.json
           if [ -f tipps/siegel.csv ]; then git add tipps/siegel.csv; fi
           if git diff --cached --quiet; then echo "geaendert=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen, ${{ steps.live.outputs.vorl }} vorläufig)"; else msg="Aktuelle Rennen Türkei und Deutschland, virtuelle Wetten"; fi
+          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen, ${{ steps.live.outputs.vorl }} vorläufig)"; else msg="Aktuelle Rennen Türkei, Deutschland und Hongkong, virtuelle Wetten"; fi
           git commit -m "$msg"
           for i in 1 2 3 4; do
             git pull --rebase && git push && { echo "geaendert=1" >> "$GITHUB_OUTPUT"; exit 0; }

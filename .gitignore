@@ -15,3 +15,7 @@ zugangscode.txt
 daten/DE/
 daten/TR_AKTUELL/
 daten/YORUM/
+
+# Hongkong: echte HKJC-Seiten und lokale Daten nur auf dem PC (öffentliches Repo)
+tests/fixtures/hk/
+daten/HK/

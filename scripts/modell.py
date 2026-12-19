@@ -96,10 +96,10 @@ def person_zuordnung(keys) -> dict:
 
 def personen_vereinheitlichen(rennen: list[dict]) -> None:
     for f in ("j", "t"):
-        ks = {p[f] for r in rennen if r.get("land", "tr") != "de" for p in r["p"] if p.get(f)}
+        ks = {p[f] for r in rennen if r.get("land", "tr") == "tr" for p in r["p"] if p.get(f)}
         m = person_zuordnung(list(ks))
         for r in rennen:
-            if r.get("land", "tr") == "de":
+            if r.get("land", "tr") != "tr":
                 continue
             for p in r["p"]:
                 if p.get(f) in m:
@@ -182,7 +182,7 @@ class Modell:
                     z = l["zs"]
             zz[id(p)] = z
         zeiten = sorted(z for z in zz.values() if z)
-        handikap = bool(re.search(r"handikap|ausgleich|handicap", r.get("kat") or "", re.I))
+        handikap = bool(re.search(r"handikap|ausgleich|handicap", (r.get("kat") or "") + " " + ((r.get("name") or "") if r.get("land") == "hk" else ""), re.I))  # wie app.js
         markt = [p["agf"] / 100 if p.get("agf") is not None else None for p in feld]
         markt_art = "AGF"
         if all(x is None for x in markt):

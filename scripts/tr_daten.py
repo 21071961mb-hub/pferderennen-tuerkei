@@ -24,6 +24,8 @@ ARCH_BIN = ROOT / "online" / "inhalt" / "tr_archiv.bin"
 TR_BIN = ROOT / "online" / "inhalt" / "tr.bin"
 DE_JSON = ROOT / "daten" / "DE" / "aktuell.json"
 DE_BIN = ROOT / "online" / "inhalt" / "de.bin"
+HK_JSON = ROOT / "daten" / "HK" / "aktuell.json"
+HK_BIN = ROOT / "online" / "inhalt" / "hk.bin"
 
 
 def _bin(pfad: Path, code: str) -> dict | None:
@@ -90,4 +92,14 @@ def lade_de(code: str | None = None, bevorzuge_bin: bool = False) -> dict:
         return json.loads(entschluesseln(DE_BIN.read_bytes(), code))
     if DE_JSON.exists():
         return json.loads(DE_JSON.read_text(encoding="utf-8"))
+    return {"rennen": []}
+
+
+def lade_hk(code: str | None = None, bevorzuge_bin: bool = False) -> dict:
+    """Hongkong (racing.hkjc.com, scripts/hk_aktuell.py) – gleiches Format wie de.bin."""
+    code = code if code is not None else os.environ.get("SEITEN_CODE", "")
+    if (bevorzuge_bin or not HK_JSON.exists()) and code and HK_BIN.exists():
+        return json.loads(entschluesseln(HK_BIN.read_bytes(), code))
+    if HK_JSON.exists():
+        return json.loads(HK_JSON.read_text(encoding="utf-8"))
     return {"rennen": []}
