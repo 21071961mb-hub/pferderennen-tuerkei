@@ -982,8 +982,8 @@
 
   // ------------------------------------------------------------------ Tab: Tipps / Yorumcular (nur Türkei)
   // Daten: inhalt/yorum.bin (scripts/yorum_aktuell.py, alle 3 Stunden) bzw. lokal window.YORUM_AKTUELL.
-  // Unabhängige Quellen für den Konsens: İstinye (alle Rubriken zusammen = EINE Quelle), BANKOCU (Modell),
-  // die besten yenibeygir-Kuponcus (zusammen eine Quelle) und die Masse aller yenibeygir-Kupons.
+  // Unabhängige Quellen für den Konsens (je gleiches Gewicht): İstinye (alle Rubriken zusammen = EINE Quelle),
+  // BANKOCU (Modell) und yenibeygir (beste Kuponcus + Masse aller Kupons zusammen = EINE Quelle).
   var YO = { d: window.YORUM_AKTUELL || null, geladen: false, nr: null, alle: false };
   function yorumLaden(fertig) {
     if (YO.geladen) { fertig(); return; }
@@ -1036,7 +1036,8 @@
       var nr = p.nr, x = proNr[nr];
       var aI = anteil(ist, nr), aB = anteil(bk, nr), aK = anteil(kup, nr);
       var aM = M && M.n ? (M.c[String(nr)] || 0) / M.n : null, aW = M && M.wn ? (M.w[String(nr)] || 0) / M.wn : null;
-      var q = [aI, aB, aK, aM].filter(function (v) { return v != null; }), kons = q.length ? q.reduce(function (s, v) { return s + v; }, 0) / q.length : null;
+      var aY = aK != null && aM != null ? (aK + aM) / 2 : aK != null ? aK : aM; // yenibeygir (Top-Kuponcus + Masse) = EINE Quelle
+      var q = [aI, aB, aY].filter(function (v) { return v != null; }), kons = q.length ? q.reduce(function (s, v) { return s + v; }, 0) / q.length : null;
       var agf = p.agf != null && agfSum ? p.agf / agfSum : null, pm = x ? x.pSieg : null;
       var sMarke = tipps.some(function (t) { return t.s && t.s.indexOf(nr) >= 0; });
       var blitz = (aM != null && aM < 0.15 && aW != null && aW >= 2 * Math.max(aM, 0.02)) || (pm != null && agf != null && pm >= 0.1 && pm >= 2 * agf) || sMarke;
@@ -1049,7 +1050,7 @@
         (r.erg ? td(p.pl ? "<b>" + p.pl + "</b>" : "–", p.pl || 99) : "") + "</tr>" };
     }).sort(function (a, b2) { return (b2.kons || 0) - (a.kons || 0); });
     var kopf = [["Nr"], ["Pferd", "l"], ["İstinye"], ["BANKOCU"], ["Top-Kuponcus"], ["Masse"], ["Masse (gute Kuponcus)"]].concat(eig.length ? [["eigene"]] : []).concat([["Konsens"], ["AGF"], ["Modell"]]).concat(r.erg ? [["Ist"]] : []);
-    var nQ = [ist.length, bk.length, kup.length, M && M.n].filter(Boolean).length;
+    var nQ = [ist.length, bk.length, kup.length || (M && M.n)].filter(Boolean).length; // İstinye, BANKOCU, yenibeygir
     var detail = tipps.map(function (t) { return "<tr>" + td(esc(t.y), null, "l") + td(esc(t.p.join(" – ")), null, "l") + td(esc((t.banko || []).join(", ")) || "–") + td(esc((t.s || []).join(", ")) || "–") + td(esc(t.q || "eigene"), null, "l") + "</tr>"; });
     return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.nr || "") + ". Koşu" + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + nQ + " unabhängige Quellen</span>" + (M ? "<span>" + M.n + " Kupons (Masse)</span>" : "") + "</div>" +
       '<div class="tablewrap">' + tabelle(kopf, zeilen.map(function (z) { return z.html; })) + "</div>" +
