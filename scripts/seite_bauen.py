@@ -175,13 +175,17 @@ def main() -> int:
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
     behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin")
                 if (ZIEL / "inhalt" / n).exists()}
-    if ZIEL.exists():
-        shutil.rmtree(ZIEL)
-    ZIEL.mkdir()
     code = os.environ.get("SEITEN_CODE", "")
-    if ZIEL.name == "online" and not code:
+    if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt
         print("Für online/ ist ein Zugangscode nötig (SEITEN_CODE). Abbruch, damit nichts unverschlüsselt hochgeladen wird.")
         return 1
+    # Ordner leeren statt löschen: unter Windows kann der Ordner selbst gesperrt sein (z. B. offenes Fenster)
+    ZIEL.mkdir(exist_ok=True)
+    for kind in ZIEL.iterdir():
+        if kind.is_dir():
+            shutil.rmtree(kind)
+        else:
+            kind.unlink()
     if code:
         stand = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M")
         (ZIEL / "inhalt").mkdir()
