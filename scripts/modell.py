@@ -14,7 +14,18 @@ import math
 import re
 from collections import defaultdict
 
-STANDARD = {"wForm": 25, "wBox": 20, "wSpeed": 20, "wBoden": 15, "wPers": 10, "wGew": 10, "alpha": 50, "tau": 6}
+STANDARD = {"wForm": 25, "wBox": 20, "wSpeed": 20, "wBoden": 15, "wPers": 20, "wGew": 10, "alpha": 50, "tau": 10}
+
+# Protokoll der Modell-Änderungen (gleich in seite/app.js MODELLE). Jede Wette trägt "mv" = Version, mit der sie
+# gerechnet wurde; die Rückprüfung zeigt die Versionen getrennt.
+MODELL_VERSION = "2"
+MODELL_VERSIONEN = [
+    {"v": "1", "ab": "2026-12-18", "cfg": {"wForm": 25, "wBox": 20, "wSpeed": 20, "wBoden": 15, "wPers": 10, "wGew": 10, "alpha": 50, "tau": 6},
+     "grund": "Ausgangsmodell"},
+    {"v": "2", "ab": "2026-12-19", "cfg": dict(STANDARD),
+     "grund": "Streuung tau 6 → 10, Jockey & Trainer 10 → 20: Log-Loss des Siegers in allen 4 getrennten Zeitabschnitten "
+              "(bis 02/26, 03–05/26, 06–08/26, 09–12/26) besser, Tipp 1 gewinnt öfter (22,5–23,9 % → 22,9–25,1 %)"},
+]
 
 
 def clamp(x, a, b):

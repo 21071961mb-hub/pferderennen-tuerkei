@@ -253,9 +253,9 @@
   }
 
   // ------------------------------------------------------------------ Modell (Gagnant-Matrix + Markt)
-  var STANDARD = { wForm: 25, wBox: 20, wSpeed: 20, wBoden: 15, wPers: 10, wGew: 10, alpha: 50, tau: 6 };
+  var STANDARD = { wForm: 25, wBox: 20, wSpeed: 20, wBoden: 15, wPers: 20, wGew: 10, alpha: 50, tau: 10 }; // Modell v2 ab 19.12.2026 (scripts/modell.py MODELL_VERSIONEN)
   var CFG = Object.assign({}, STANDARD);
-  try { Object.assign(CFG, JSON.parse(localStorage.getItem("pr-modell") || "{}")); } catch (e) {}
+  try { Object.assign(CFG, JSON.parse(localStorage.getItem("pr-modell2") || "{}")); } catch (e) {}
   var REGLER = [["wForm", "1. Form & Formkurve", 0, 40], ["wBox", "2. Startbox (Draw)", 0, 40], ["wSpeed", "3. Speed (Bestzeit)", 0, 40],
     ["wBoden", "4. Boden & Distanz", 0, 40], ["wPers", "5. Jockey & Trainer", 0, 40], ["wGew", "6. Gewicht & HP", 0, 40],
     ["alpha", "Modell ↔ Markt (%)", 0, 100], ["tau", "Streuung (klein = mutiger)", 2, 15]];
@@ -417,7 +417,7 @@
       $("c_" + g[0]).oninput = function () { CFG[g[0]] = +this.value; $("v_" + g[0]).textContent = this.value; speichern(); };
     });
     $("reset").onclick = function () { CFG = Object.assign({}, STANDARD); REGLER.forEach(function (g) { $("c_" + g[0]).value = CFG[g[0]]; $("v_" + g[0]).textContent = CFG[g[0]]; }); speichern(); };
-    var t; function speichern() { try { localStorage.setItem("pr-modell", JSON.stringify(CFG)); } catch (e) {} clearTimeout(t); t = setTimeout(allesNeu, 150); }
+    var t; function speichern() { try { localStorage.setItem("pr-modell2", JSON.stringify(CFG)); } catch (e) {} clearTimeout(t); t = setTimeout(allesNeu, 150); }
   }
   function zeigeRenntag() {
     var b = $("rStadt").value, d = $("rTag").value, np = +$("rPlaetze").value;
@@ -725,11 +725,11 @@
         (m.alt ? kachel(m.b6 + " / " + m.b5, "Altılı 6/6 · 5/6") : "") + (m.offen ? kachel(m.offen, "noch offen") : "") + "</div>";
     });
     // Übersicht je Land und Wettart
-    var gr = {}; l.forEach(function (w) { var k = w.l + "|" + wArt(w); (gr[k] = gr[k] || []).push(w); });
-    html += "<h3>Je Wettart</h3>" + '<div class="tablewrap">' + tabelle([["Land", "l"], ["Wettart", "l"], ["Wetten"], ["gewertet"], ["Treffer"], ["Trefferquote"], ["Einsatz"], ["Auszahlung"], ["Gewinn / Verlust"], ["ROI"], ["6/6"], ["5/6"], ["ohne Quote / nicht angeboten"]],
+    var gr = {}; l.forEach(function (w) { var k = w.l + "|" + wArt(w) + "|" + (w.mv || "1"); (gr[k] = gr[k] || []).push(w); });
+    html += "<h3>Je Wettart</h3>" + '<div class="tablewrap">' + tabelle([["Land", "l"], ["Wettart", "l"], ["Modell"], ["Wetten"], ["gewertet"], ["Treffer"], ["Trefferquote"], ["Einsatz"], ["Auszahlung"], ["Gewinn / Verlust"], ["ROI"], ["6/6"], ["5/6"], ["ohne Quote / nicht angeboten"]],
       Object.keys(gr).sort().map(function (k) {
         var x = gr[k], m = wSumme(x), ld = x[0].l, istA = x[0].t === "altili";
-        return "<tr>" + td(ld === "tr" ? "🇹🇷" : "🇩🇪") + td(WART[wArt(x[0])] || wArt(x[0]), null, "l") + td(m.n) + td(m.gew) + td(m.t + m.tq, m.t + m.tq) + td(m.quote == null ? "–" : pct(m.quote, 1), m.quote) +
+        return "<tr>" + td(ld === "tr" ? "🇹🇷" : "🇩🇪") + td(WART[wArt(x[0])] || wArt(x[0]), null, "l") + td("v" + (x[0].mv || "1")) + td(m.n) + td(m.gew) + td(m.t + m.tq, m.t + m.tq) + td(m.quote == null ? "–" : pct(m.quote, 1), m.quote) +
           td(geld(m.e, ld), m.e) + td(geld(m.a, ld), m.a) + td(geld(m.g, ld), m.g) + td(roiHtml(m.roi), m.roi) + td(istA ? m.b6 : "–") + td(istA ? m.b5 : "–") + td(m.ung + m.tq) + "</tr>";
       })) + "</div>";
     // Verlauf je Monat / Tag
@@ -741,11 +741,22 @@
       return "<tr>" + td(tag ? fmtD(p) : p.slice(5) + "/" + p.slice(0, 4), p) + td(ld === "tr" ? "🇹🇷" : "🇩🇪") + td(m.n) + td(m.t + m.tq) + td(geld(m.e, ld), m.e) + td(geld(m.a, ld), m.a) + td(geld(m.g, ld), m.g) + td(roiHtml(m.roi), m.roi) + td(geld(kum[ld], ld), kum[ld]) + "</tr>";
     }).reverse();
     html += "<h3>" + (tag ? "Verlauf je Tag" : "Verlauf je Monat") + "</h3>" + '<div class="tablewrap" style="max-height:420px;overflow:auto">' + tabelle([["Zeitraum"], ["Land"], ["Wetten"], ["Treffer"], ["Einsatz"], ["Auszahlung"], ["Gewinn / Verlust"], ["ROI"], ["Summe bis dahin"]], vz) + "</div>";
+    html += modellProtokoll(l);
     html += wettenVerbessern(l, quelle);
     html += wettenEinzeln(l);
     if (quelle === "live") html += wettenSiegel();
     $("wkOut").innerHTML = html;
     $("wkOut").querySelectorAll("table").forEach(sortierbar);
+  }
+  function modellProtokoll(l) {
+    var M = (WET.l && WET.l.modelle) || (WET.r && WET.r.modelle) || [], da = {};
+    l.forEach(function (w) { da[w.mv || "1"] = (da[w.mv || "1"] || 0) + 1; });
+    if (!M.length) return "";
+    return "<h3>Modell-Änderungen (Protokoll)</h3>" + '<p class="hint">Jede Wette ist mit der Modell-Version gerechnet, die beim Festschreiben galt; „Je Wettart“ zeigt die Versionen getrennt. Rückwirkende Wetten werden immer mit dem aktuellen Modell neu gerechnet (ein Test, keine echte Vorhersage). Live-Wetten werden nie nachträglich geändert.</p>' +
+      '<div class="tablewrap">' + tabelle([["Version"], ["gilt ab"], ["Einstellungen", "l"], ["Grund", "l"], ["Wetten in dieser Auswahl"]], M.map(function (v) {
+        var c = v.cfg, e = "Form " + c.wForm + " · Box " + c.wBox + " · Speed " + c.wSpeed + " · Boden " + c.wBoden + " · Jockey/Trainer " + c.wPers + " · Gewicht " + c.wGew + " · tau " + c.tau;
+        return "<tr>" + td("v" + v.v) + td(fmtD(v.ab), v.ab) + td(esc(e), null, "l") + td(esc(v.grund), null, "l") + td(da[v.v] || 0) + "</tr>";
+      })) + "</div>";
   }
   function wettenVerbessern(l, quelle) {
     var einzel = l.filter(function (w) { return w.t !== "altili"; });

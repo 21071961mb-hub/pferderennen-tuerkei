@@ -34,7 +34,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from de_aktuell import entschluesseln, verschluesseln  # noqa: E402
-from modell import Modell, p_dreier_sirali, p_paar_sirali, p_paar_sirasiz, STANDARD  # noqa: E402
+from modell import Modell, p_dreier_sirali, p_paar_sirali, p_paar_sirasiz, STANDARD, MODELL_VERSION, MODELL_VERSIONEN  # noqa: E402
 import tr_daten  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -380,6 +380,8 @@ def rueckwirkend(tr: list[dict], de: list[dict], cfg: dict | None = None, bis: s
                 continue
             m.basis_sieg = gq.vor(d)
             neu = f(m, tag)
+            for w in neu:
+                w["mv"] = MODELL_VERSION if cfg is None else "test"
             auswerten(neu, idx)
             wetten += neu
     return wetten
@@ -392,8 +394,9 @@ def verbessern(tr: list[dict], grenze: str = "2026-09-01") -> dict:
     m = Modell(tr)
     gq = Grundquote(tr)
     rennen = [r for r in tr if r.get("erg") and r["d"] < LIVE_START and sieger_nrs(r) and len(feld(r)) >= 2]
-    varianten = [("Standard", {})]
-    for t in (4, 8, 10):
+    alt = MODELL_VERSIONEN[0]["cfg"]
+    varianten = [("Standard", {}), ("Modell v1 (bis 18.12.2026)", {k: v for k, v in alt.items() if STANDARD.get(k) != v})]
+    for t in (6, 8, 12, 14):
         varianten.append((f"Streuung (tau) {t}", {"tau": t}))
     for k, name in (("wForm", "Form"), ("wBox", "Startbox"), ("wSpeed", "Speed"), ("wBoden", "Boden & Distanz"),
                     ("wPers", "Jockey & Trainer"), ("wGew", "Gewicht & HP")):
@@ -459,6 +462,7 @@ def live(alt: dict, tr: list[dict], de: list[dict], jetzt: dict[str, dt.datetime
     siegel = []
     for land, rennen, f in (("tr", tr, tipps_tr), ("de", de, tipps_de)):
         m = Modell(rennen)
+        gq = Grundquote(rennen)
         heute = jetzt[land].date()
         for (d, b), tag in sorted(gruppen(rennen).items()):
             key = f"{land}|{d}|{b}"
@@ -473,12 +477,15 @@ def live(alt: dict, tr: list[dict], de: list[dict], jetzt: dict[str, dt.datetime
             erstes = min(starts)
             if jetzt[land] > erstes - dt.timedelta(minutes=VORLAUF_MIN):
                 continue  # zu spät: das erste Rennen beginnt gleich -> diesen Tag nicht mehr nachträglich tippen
+            m.basis_sieg = gq.vor(d)
             neu = f(m, tag)
             if not neu:
                 continue
+            for w in neu:
+                w["mv"] = MODELL_VERSION
             fest = utc_jetzt()
             h = tipp_hash(neu)
-            tage[key] = {"fest": fest, "erstes": erstes.strftime("%Y-%m-%d %H:%M"), "zone": ZONE[land], "hash": h, "wetten": neu}
+            tage[key] = {"fest": fest, "erstes": erstes.strftime("%Y-%m-%d %H:%M"), "zone": ZONE[land], "hash": h, "mv": MODELL_VERSION, "wetten": neu}
             siegel.append(f"{d};{land};{b};{fest};{erstes.strftime('%H:%M')} {ZONE[land]};{len(neu)};{h}")
     idx = {r["id"]: r for r in tr + de}
     for v in tage.values():
@@ -513,7 +520,7 @@ def main() -> int:
     print(f"Türkei: {len(tr)} Rennen ({info}), Deutschland: {len(de)} Rennen")
     if a.was == "rueck":
         w = rueckwirkend(tr, de)
-        daten = {"version": VERSION, "stand": utc_jetzt(), "art": "rueckwirkend", "bis": LIVE_START, "regeln": regeln(), "wetten": w}
+        daten = {"version": VERSION, "stand": utc_jetzt(), "art": "rueckwirkend", "bis": LIVE_START, "regeln": regeln(), "modelle": MODELL_VERSIONEN, "wetten": w}
         if not a.ohne_verbessern:
             daten["verbessern"] = verbessern(tr)
         txt = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
@@ -531,6 +538,7 @@ def main() -> int:
         alt = json.loads(LIVE_JSON.read_text(encoding="utf-8"))
     daten, siegel = live(alt, tr, de)
     daten["regeln"] = regeln()
+    daten["modelle"] = MODELL_VERSIONEN
     txt = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
     if code:
         LIVE_BIN.parent.mkdir(parents=True, exist_ok=True)
