@@ -139,3 +139,29 @@ class TrAktuell(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(HAT_BS4, "beautifulsoup4 fehlt")
+class Ausschuettungen(unittest.TestCase):
+    """bahis_sonuc unter einem Rennen: Ganyan, İkili, 6'lı Ganyan mit Tevzi und Zahl der Gewinner."""
+
+    def test_bahis(self):
+        from bs4 import BeautifulSoup
+        import tr_aktuell
+        html = ('<div id="kosu_8"><div class="bahis_sonuc">'
+                '<span>GANYAN(2): 2,15 &#x20BA;</span>'
+                '<span>2. 6&#x27;LI GANYAN(2/10/5/8/4/2): 41.408,65 &#x20BA; (Tevzi: 20.745.753 &#x20BA; &#xB7; 501 bilen)</span>'
+                '<span>&#x130;K&#x130;L&#x130;(2/11): 21,35 &#x20BA;</span>'
+                '<span>SIRALI &#x130;K&#x130;L&#x130;(2/11): 27,00 &#x20BA;</span>'
+                '<span>Kaydedilmedi</span></div></div>')
+        bs = tr_aktuell._bahis(BeautifulSoup(html, "html.parser").find("div", id="kosu_8"))
+        self.assertEqual(bs[0], ["GANYAN", "2", 2.15])
+        self.assertEqual(bs[1], ["2. 6'LI GANYAN", "2/10/5/8/4/2", 41408.65, 20745753, 501])
+        self.assertEqual(bs[2], ["İKİLİ", "2/11", 21.35])
+        self.assertEqual(bs[3], ["SIRALI İKİLİ", "2/11", 27])
+        self.assertEqual(len(bs), 4)
+
+    def test_ohne_block(self):
+        from bs4 import BeautifulSoup
+        import tr_aktuell
+        self.assertIsNone(tr_aktuell._bahis(BeautifulSoup("<div></div>", "html.parser").div))

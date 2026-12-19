@@ -276,6 +276,30 @@ def _form(td) -> str | None:
     return "".join(out[-6:]) or None
 
 
+def _bahis(div) -> list[list] | None:
+    """Ausschüttungen unter dem Rennen (<div class="bahis_sonuc">), je Zeile [Art, Kombination, TL je 1 TL Einsatz,
+    (Tevzi, bilen)]. Beispiele: "İKİLİ(2/6): 3,35 ₺" -> ["İKİLİ", "2/6", 3.35];
+    "1. 6'LI GANYAN(6/1/2/10/5/8): 17.019,05 ₺ (Tevzi: 18.261.485 ₺ · 1.073 bilen)" -> ["1. 6'LI GANYAN", ..., 17019.05, 18261485, 1073].
+    Wer nichts findet (ältere Seite, Rennen abgesagt), bekommt None."""
+    box = div.find("div", class_="bahis_sonuc")
+    if box is None:
+        return None
+    out = []
+    for sp in box.find_all("span"):
+        t = text(sp)
+        m = re.match(r"^(.+?)\(([^)]*)\)\s*:\s*([\d.,]+)\s*₺(.*)$", t)
+        if not m:
+            continue
+        zeile = [m.group(1).strip(), m.group(2).strip(), zahl(m.group(3))]
+        rest = m.group(4)
+        tv = re.search(r"Tevzi:\s*([\d.,]+)", rest)
+        bl = re.search(r"([\d.]+)\s*bilen", rest)
+        if tv or bl:
+            zeile += [zahl(tv.group(1)) if tv else None, zahl(bl.group(1)) if bl else None]
+        out.append(zeile)
+    return out or None
+
+
 def lies_rennen(html: str, datum: str) -> tuple[str | None, list[str], list[dict]]:
     """Programm- ODER Ergebnisseite einer Bahn lesen. Gibt (bahn, alle_bahnen_des_tages, rennen) zurück."""
     from bs4 import BeautifulSoup
@@ -355,6 +379,8 @@ def lies_rennen(html: str, datum: str) -> tuple[str | None, list[str], list[dict
                     p["abt"] = ab
                     p["ab"] = laengen(ab)
             pferde.append(sauber(p))
+        if ergebnis:
+            k["bs"] = _bahis(div)
         rennen.append(sauber(k) | {"p": pferde, "erg": 1 if any("pl" in p for p in pferde) else 0})
     return bahn, alle, rennen
 
@@ -380,7 +406,8 @@ def fertig_machen(r: dict, bahn: str, datum: str, quelle: str, alt: dict | None)
     z = r.get("z") or (alt or {}).get("z") or "00:00"
     out = {"id": f"TR-{bahn}-{datum.replace('-', '')}-{z.replace(':', '')}", "d": datum, "b": bahn,
            "bn": BAHNEN.get(bahn, bahn.title()), "z": z, "nr": r.get("nr"), "kat": r.get("kat"),
-           "dist": r.get("dist"), "boden": r.get("boden"), "preis": r.get("preis"),
+           "dist": r.get("dist"), "boden": r.get("boden"), "zust": r.get("zust"), "preis": r.get("preis"),
+           "bs": r.get("bs") or (alt or {}).get("bs"),
            "prog": 1 if (alt or {}).get("prog") or any("form" in p or "box" in p for p in pferde) else 0,
            "erg": r.get("erg", 0), "src": BASIS + quelle, "p": pferde}
     for k in ("kat", "dist", "boden", "preis"):
@@ -538,6 +565,9 @@ def main() -> int:
     daten = sammeln(alt, jetzt.date(), jetzt, Lader(a.max), a.zurueck)
     daten["namen"] = {**alt_namen, **daten["namen"]}
     daten["schluessel"] = SCHLUESSEL
+    if alt.get("pruefung"):  # Gegenprüfung (tr_check.py) behalten, sie wird danach erneuert
+        ids = {r["id"] for r in daten["rennen"]}
+        daten["pruefung"] = {k: v for k, v in alt["pruefung"].items() if k in ids}
     kommend = [r for r in daten["rennen"] if r.get("d", "") >= jetzt.date().isoformat()]
     erg = [r for r in daten["rennen"] if r.get("erg")]
     print(f"Fertig: {len(daten['rennen'])} Rennen gesamt, {len(kommend)} heute/kommend, {len(erg)} mit Ergebnis, "

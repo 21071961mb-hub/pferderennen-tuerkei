@@ -152,6 +152,12 @@ def main() -> int:
     # Türkei automatisch (yenibeygir.com): lokaler Stand als Startwert; online lädt die Seite inhalt/tr.bin nach
     tr_pfad = ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"
     de_js += "\nwindow.TR_AKTUELL=" + (tr_pfad.read_text(encoding="utf-8").strip() if tr_pfad.exists() else "null") + ";"
+    # Jahres-Archiv: online kommt es aus inhalt/tr_archiv.bin; nur die lokale Vorschau ohne Code bekommt es eingebettet
+    archiv_roh = ROOT / "daten" / "TR_AKTUELL" / "archiv_roh.json"
+    if not os.environ.get("SEITEN_CODE") and archiv_roh.exists():
+        import tr_archiv
+        de_js += "\nwindow.TR_ARCHIV=" + json.dumps(tr_archiv.kompakt(tr_archiv.lade_roh()), ensure_ascii=False,
+                                                   separators=(",", ":")) + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
              ('<script src="daten.js"></script>', daten_js), ('<script src="de.js"></script>', de_js),
@@ -166,7 +172,9 @@ def main() -> int:
               "(falscher Code in SEITEN_CODE?). Es wurde nichts verändert.")
         return 1
     # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin") if (ZIEL / "inhalt" / n).exists()}
+    # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin")
+                if (ZIEL / "inhalt" / n).exists()}
     if ZIEL.exists():
         shutil.rmtree(ZIEL)
     ZIEL.mkdir()

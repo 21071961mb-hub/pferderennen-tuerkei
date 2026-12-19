@@ -15,6 +15,8 @@ de: `
 <li>Für jedes Rennen: Startzeit (heute mit „in 25 min“), Kategorie, Distanz, Boden, die Prognose (wahrscheinlichste Reihenfolge) und eine Tabelle mit Siegchance und Platz 1–3. Nach dem Rennen erscheint der Einlauf.</li>
 <li><b>Türkei:</b> kommt automatisch alle 3 Stunden von yenibeygir.com (Programm von heute und den nächsten 2 Tagen, Ergebnisse der letzten Tage). Eingelesene TJK-Dateien (Punkt 9) ergänzen das, z. B. mit AGF und Bestzeit. „Details &amp; alle Plätze“ öffnet das Rennen unter „Renntage &amp; Prognose“ mit der vollen Gagnant-Matrix.</li>
 <li><b>Deutschland:</b> kommt automatisch alle 3 Stunden von deutscher-galopp.de (Starterlisten der nächsten 10 Tage und Ergebnisse). Die Einschätzung ist einfacher als in der Türkei: GAG minus Gewicht, Form aus den gesammelten Ergebnissen, Jockey- und Trainerquote, dazu die Quote, wenn es eine gibt. Sie wird mit jeder Woche gesammelter Ergebnisse besser.</li>
+<li><b>Uhrzeiten:</b> Alle Startzeiten stehen in <b>Türkei-Zeit</b>. Bei Rennen im Ausland steht die Ortszeit klein daneben, z. B. „12:35 (Ortszeit 10:35)“ für Dortmund; Sommer- und Winterzeit rechnet die Seite selbst. „in 25 min“ stimmt auch, wenn dein Handy in einer anderen Zeitzone ist.</li>
+<li><b>Jahres-Archiv Türkei:</b> Die türkischen Ergebnisse des letzten Jahres (yenibeygir.com, einmalig nachgeladen) fließen in Form, Jockey-, Trainer- und Box-Statistik ein. Unter Jockeys steht bei den Top 10, welcher Zeitraum wirklich vorliegt („letzte 365 Tage“ nur, wenn das ganze Jahr da ist).</li>
 <li>„Neu laden“ holt den neuesten Stand, ohne die Seite neu zu öffnen. Bleibt die Seite offen, lädt sie alle 15 Minuten selbst nach.</li></ul>
 
 <h3>3. Renntage &amp; Prognose</h3>
@@ -79,6 +81,8 @@ tr: `
 <li>Her koşu için: start saati (bugün için „25 dk sonra“), kategori, mesafe, pist, tahmin (en olası sıralama) ve kazanma şansı ile 1–3. sıra olasılıklarını gösteren tablo. Koşudan sonra varış sırası görünür.</li>
 <li><b>Türkiye:</b> Her 3 saatte bir otomatik olarak yenibeygir.com'dan gelir (bugünün ve sonraki 2 günün programı, son günlerin sonuçları). Yüklenen TJK dosyaları (madde 9) bunu AGF ve en iyi derece gibi bilgilerle tamamlar. „Detaylar ve tüm sıralar“ koşuyu „Yarış günleri ve tahmin“ sekmesinde tam Gagnant matrisiyle açar.</li>
 <li><b>Almanya:</b> Her 3 saatte bir otomatik olarak deutscher-galopp.de'den gelir (önümüzdeki 10 günün koşucu listeleri ve sonuçlar). Değerlendirme Türkiye'dekinden daha basittir: GAG eksi kilo, toplanan sonuçlardan form, jokey ve antrenör galibiyet oranı, varsa oran. Toplanan her haftalık sonuçla daha iyi olur.</li>
+<li><b>Saatler:</b> Tüm start saatleri <b>Türkiye saatiyle</b> yazılır. Yurt dışındaki koşularda yerel saat küçük olarak yanında durur, ör. Dortmund için „12:35 (yerel 10:35)“; yaz ve kış saatini sayfa kendisi hesaplar. „25 dk sonra“ telefonun başka bir saat diliminde olsa da doğrudur.</li>
+<li><b>Türkiye yıllık arşivi:</b> Son bir yılın Türkiye sonuçları (yenibeygir.com, bir kez yüklendi) form, jokey, antrenör ve kulvar istatistiklerine girer. Jokeyler sekmesinde İlk 10 listesinin üstünde hangi dönemin gerçekten mevcut olduğu yazar („son 365 gün“ sadece tam bir yıl varsa).</li>
 <li>„Yenile“ sayfayı yeniden açmadan en son durumu getirir. Sayfa açık kalırsa 15 dakikada bir kendisi yeniler.</li></ul>
 
 <h3>3. Yarış günleri ve tahmin</h3>
@@ -143,6 +147,8 @@ en: `
 <li>For each race: start time (today with “in 25 min”), category, distance, surface, the forecast (most likely order) and a table with win chance and places 1–3. After the race the result appears.</li>
 <li><b>Turkey:</b> comes automatically every 3 hours from yenibeygir.com (programme for today and the next 2 days, results of the last days). TJK files you load (point 9) add details such as AGF and best time. “Details &amp; all places” opens the race under “Race days &amp; forecast” with the full Gagnant matrix.</li>
 <li><b>Germany:</b> comes automatically every 3 hours from deutscher-galopp.de (fields for the next 10 days and results). The rating is simpler than in Turkey: GAG minus weight, form from the collected results, jockey and trainer win rates, plus the odds when available. It gets better with every week of collected results.</li>
+<li><b>Times:</b> All start times are shown in <b>Turkish time</b>. For races abroad the local time is shown small next to it, e.g. “12:35 (local 10:35)” for Dortmund; summer/winter time is handled by the page. “in 25 min” is correct even if your phone is in another time zone.</li>
+<li><b>Turkey yearly archive:</b> Turkish results of the last year (yenibeygir.com, loaded once) feed into form, jockey, trainer and draw statistics. Under Jockeys the Top 10 show which period is really covered (“last 365 days” only if the whole year is there).</li>
 <li>“Reload” fetches the latest data without reopening the page. If the page stays open it reloads itself every 15 minutes.</li></ul>
 
 <h3>3. Race days &amp; forecast</h3>
