@@ -390,7 +390,7 @@ def fertig_machen(r: dict, bahn: str, datum: str, quelle: str, alt: dict | None)
 
 
 # ------------------------------------------------------------------ Ablauf
-def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None) -> dict:
+def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None, zurueck: int | None = None) -> dict:
     laden = laden or Lader()
     alt_r = {r["id"]: r for r in alt.get("rennen", []) if r.get("id")}
     neu: dict[str, dict] = {}
@@ -401,7 +401,8 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None) -> dict:
     tage = dict(alt.get("tage", {}))  # {"2026-12-18": {"bahnen": [...], "fertig": [...]}}
     fehler = 0
     hat_archiv = any(r.get("erg") for r in neu.values())
-    zurueck = TAGE_ZURUECK if hat_archiv else ERSTLAUF_ZURUECK
+    if zurueck is None:
+        zurueck = TAGE_ZURUECK if hat_archiv else ERSTLAUF_ZURUECK
 
     def nach_bahn_nr(d: str, b: str, nr) -> dict | None:
         for r in neu.values():
@@ -516,6 +517,7 @@ def main() -> int:
     ap.add_argument("--json", default=str(ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"))
     ap.add_argument("--bin", default=None, help="verschlüsselte Ausgabe (braucht SEITEN_CODE)")
     ap.add_argument("--max", type=int, default=MAX_SEITEN, help="höchstens so viele Seiten laden")
+    ap.add_argument("--zurueck", type=int, default=None, help="Ergebnisse so viele Tage zurück nachholen (einmalig)")
     a = ap.parse_args()
     code = os.environ.get("SEITEN_CODE", "")
     pfad_json, pfad_bin = Path(a.json), Path(a.bin) if a.bin else None
@@ -533,7 +535,7 @@ def main() -> int:
         print("Alte Personen-Schlüssel im Archiv – lade neu.")
         alt = {"rennen": []}
     alt_namen = alt.get("namen", {})
-    daten = sammeln(alt, jetzt.date(), jetzt, Lader(a.max))
+    daten = sammeln(alt, jetzt.date(), jetzt, Lader(a.max), a.zurueck)
     daten["namen"] = {**alt_namen, **daten["namen"]}
     daten["schluessel"] = SCHLUESSEL
     kommend = [r for r in daten["rennen"] if r.get("d", "") >= jetzt.date().isoformat()]

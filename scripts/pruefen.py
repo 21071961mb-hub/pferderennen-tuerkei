@@ -70,6 +70,12 @@ def warnungen() -> list[str]:
                 rennen["yb:" + r.get("id", "")] = [p.get("j") or "" for p in r.get("p", []) if p.get("st") != "nichtstarter"]
         except ValueError:
             pass
+    # TJK kürzt manchmal mehrdeutig ("S.ÇELİK" für Salih und Serhat Çelik). Hat yenibeygir dasselbe Rennen
+    # ohne Doppelung, löst die Seite das auf (voller Name) -> keine Warnung für das TJK-Rennen.
+    for rid in [k for k in rennen if not k.startswith("yb:")]:
+        y = rennen.get("yb:" + rid)
+        if y and len(set(filter(None, y))) == len(list(filter(None, y))):
+            del rennen[rid]
     return doppelte_jockeys(rennen)
 
 

@@ -26,9 +26,9 @@
       var tjk = da[r.id] || da[r.b + "|" + r.d + "|" + r.nr];
       if (!tjk) { r.yb = 1; D0.rennen.push(r); return; }
       // TJK kürzt manchmal mehrdeutig ("S.ÇELİK" für Salih und Serhat Çelik): vollen Namen von yenibeygir übernehmen
-      var yp = {}; r.p.forEach(function (p) { yp[p.id] = p; });
+      var yp = {}, ynr = {}; r.p.forEach(function (p) { yp[p.id] = p; if (p.nr) ynr[p.nr] = p; });
       tjk.p.forEach(function (p) {
-        var q = yp[p.id]; if (!q) return;
+        var q = yp[p.id] || (p.nr && ynr[p.nr]); if (!q) return;  // Pferde-id kann abweichen (ü/ue), dann Startnummer
         ["j", "t"].forEach(function (f) { if (q[f] && p[f] && q[f] !== p[f] && personPasst(p[f], q[f])) p[f] = q[f]; });
       });
       if (!tjk.erg && r.erg) {
