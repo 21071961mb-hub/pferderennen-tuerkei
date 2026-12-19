@@ -17,6 +17,8 @@ So kommen neue Rennen auf die Seite:
 
 Einmalig bei GitHub: Settings → Pages → Source: **GitHub Actions**.
 
+**Gegenprüfung mit einer 2. Quelle (bayganyan.com):** Doppelklick auf `pruefen_pc.cmd` vergleicht je Koşu Uhrzeit, Distanz, Boden, Pferde, Jockey, Box, Kilo, Nichtstarter und Ergebnis mit yenibeygir.com und ergänzt AGF. Auf der Seite steht dann ✓ 2 Quellen oder ⚠ Abweichung (mit Grund). Das läuft auf dem PC, weil bayganyan.com GitHub sperrt (HTTP 403); geschrieben wird nur `online/inhalt/pruef.bin`.
+
 **Bedienungsanleitung** für Freunde (Deutsch, Türkisch, Englisch): `seite/anleitung.html`, online unter `…/anleitung.html` und im Tab *Anleitung* verlinkt. Die Bilder darin zeigen nur erfundene Namen, keine TJK-Daten.
 
 Ohne Code auf dem PC ansehen: nach `hochladen.cmd` die Datei `_site/index.html` öffnen.

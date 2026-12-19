@@ -71,11 +71,7 @@ jobs:
         if: steps.modus.outputs.modus == 'voll'
         continue-on-error: true
         run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
-      - name: Türkei gegenprüfen (2. Quelle bayganyan.com, AGF)
-        if: steps.modus.outputs.modus == 'voll'
-        continue-on-error: true
-        timeout-minutes: 5
-        run: python scripts/tr_check.py --bin online/inhalt/tr.bin
+      # 2. Quelle (bayganyan.com) sperrt GitHub (403) – läuft auf dem PC: pruefen_pc.cmd -> online/inhalt/pruef.bin
       - name: Zeitpunkt des vollen Laufs merken
         if: steps.modus.outputs.modus == 'voll'
         run: python scripts/live.py voll-gelaufen

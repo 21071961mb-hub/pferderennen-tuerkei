@@ -84,14 +84,27 @@
       .then(function (x) { return entschl(new Uint8Array(x), code); })
       .then(function (t) { return JSON.parse(t); });
   }
+  // Gegenprüfung aus pruef.bin (tr_check.py --pc): ✓/⚠ je Rennen und AGF der 2. Quelle, nur wo noch keine AGF da ist
+  function pruefMischen(P) {
+    var D0 = window.DATEN;
+    if (!P || !D0) return;
+    D0.pruefung = Object.assign({}, D0.pruefung || {}, P.pruefung || {});
+    D0.pruefStand = P.stand;
+    var ag = P.agf || {};
+    D0.rennen.forEach(function (r) {
+      var x = ag[r.id]; if (!x || r.erg) return;
+      r.p.forEach(function (p) { if (p.agf == null && p.nr != null && x[p.nr] != null) p.agf = x[p.nr]; });
+    });
+  }
   // Startwert aus der Seite (lokaler Stand), online neuer Stand aus inhalt/tr.bin + Archiv aus inhalt/tr_archiv.bin
   function trLaden(fertig) {
-    var T = window.TR_AKTUELL || null, A = window.TR_ARCHIV || null, code = zugangscode();
+    var T = window.TR_AKTUELL || null, A = window.TR_ARCHIV || null, P = null, code = zugangscode();
     if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { trMischen(archivMischen(T, A)); fertig(); return; }
     Promise.all([
       binLaden("tr.bin", code, true).then(function (d) { if (!T || d.stand >= T.stand) T = d; }).catch(function () {}),
-      binLaden("tr_archiv.bin", code, false).then(function (d) { A = d; }).catch(function () {})
-    ]).then(function () { trMischen(archivMischen(T, A)); fertig(); });
+      binLaden("tr_archiv.bin", code, false).then(function (d) { A = d; }).catch(function () {}),
+      binLaden("pruef.bin", code, true).then(function (d) { P = d; }).catch(function () {}) // 2. Quelle, vom PC (pruefen_pc.cmd)
+    ]).then(function () { trMischen(archivMischen(T, A)); pruefMischen(P); fertig(); });
   }
 
   // Personen-Schlüssel wie in seite_bauen.py: erster Buchstabe + "." + Nachname (groß)
@@ -1029,6 +1042,7 @@
     if (D.deStand && LAND !== "tr") info.push("Deutschland: Stand " + esc(D.deStand) + " (deutscher-galopp.de, automatisch alle 3 Stunden)");
     if (LAND !== "de") { if (D.trStand) info.push("Türkei: Stand " + esc(D.trStand) + " (yenibeygir.com, automatisch alle 3 Stunden)"); info.push("Türkei: Stand " + esc(D.stand) + " (TJK-Dateien, mit hochladen.ps1)"); }
     // Ergebnisse am Renntag: GitHub sieht tagsüber etwa alle 15 Minuten nach (scripts/live.py), nur endgültige Ergebnisse
+    if (D.pruefStand && LAND !== "de") info.push("Gegenprüfung mit 2. Quelle (bayganyan.com): Stand " + esc(D.pruefStand) + " (vom PC)");
     var live = [D.trLive, D.deLive].filter(Boolean).sort().pop();
     info.push("Ergebnisse am Renntag: etwa 20–40 Minuten nach dem Start, nur endgültige" + (live ? " (zuletzt " + esc(live) + ")" : ""));
     $("aInfo").innerHTML = info.map(function (t) { return "<span>" + t + "</span>"; }).join("<br>");

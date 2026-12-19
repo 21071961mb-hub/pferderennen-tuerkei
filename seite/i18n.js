@@ -333,6 +333,7 @@
     [/^(\S+ \d\d\.\d\d\.\d{4}) · Heute$/, "$1 · Bugün", "$1 · Today"],
     [/^(\S+ \d\d\.\d\d\.\d{4}) · Morgen$/, "$1 · Yarın", "$1 · Tomorrow"],
     [/^(\d+) Rennen( · .*)?$/, "$1 koşu$2", "$1 races$2"],
+    [/^Gegenprüfung mit 2\. Quelle \(bayganyan\.com\): Stand (.+) \(vom PC\)$/, "2. kaynakla kontrol (bayganyan.com): $1 (PC'den)", "Cross-check with 2nd source (bayganyan.com): $1 (from PC)"],
     [/^(\d+)\/(\d+) gelaufen$/, "$1/$2 koşuldu", "$1/$2 finished"],
     [/^(\d+)\. Koşu in (\d+) h (\d+) min$/, "$1. koşu $2 sa $3 dk sonra", "Race $1 in $2 h $3 min"],
     [/^(\d+)\. Koşu in (\d+) min$/, "$1. koşu $2 dk sonra", "Race $1 in $2 min"],

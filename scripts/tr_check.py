@@ -17,6 +17,11 @@ Verglichen wird je Rennen (gleiche Bahn, gleicher Tag, gleiche Koşu-Nr) mit yen
 Ergebnis in tr.bin unter "pruefung": {rennen_id: {"ok": true/false, "abw": [...], "q": "bayganyan.com", "t": Zeit}}.
 Fehlende AGF-Werte werden aus der zweiten Quelle ergänzt (Feld "agf", Herkunft "agfq": "bg").
 TJK-Dateien des Nutzers bleiben die offizielle Quelle und haben auf der Seite Vorrang.
+
+WICHTIG: bayganyan.com sperrt Rechenzentren (GitHub Actions bekommt 403). Darum läuft die Prüfung auf dem PC
+(pruefen_pc.cmd) und schreibt eine EIGENE Datei online/inhalt/pruef.bin, die GitHub nie anfasst:
+  SEITEN_CODE=... python scripts/tr_check.py --pc online/inhalt/pruef.bin
+Die Seite liest pruef.bin zusätzlich zu tr.bin und legt ✓/⚠ und AGF darüber.
 """
 from __future__ import annotations
 
@@ -285,13 +290,22 @@ def main() -> int:
     ap.add_argument("--bin", default=None)
     ap.add_argument("--html", default=None, help="gespeicherte Seite statt Abruf (Tests)")
     ap.add_argument("--programm", nargs="*", default=None, help="gespeicherte Programmseiten (Tests)")
+    ap.add_argument("--pc", default=None, help="Ergebnis nur als eigene Datei (pruef.bin) schreiben; tr.bin nur lesen")
     a = ap.parse_args()
     code = os.environ.get("SEITEN_CODE", "")
     pfad_json, pfad_bin = Path(a.json), Path(a.bin) if a.bin else None
     if pfad_bin and not code:
         print("Kein SEITEN_CODE – nichts geprüft.")
         return 0
+    pfad_pc = Path(a.pc) if a.pc else None
+    if pfad_pc and not code:
+        print("Kein SEITEN_CODE – nichts geprüft.")
+        return 0
+    if pfad_pc and not pfad_bin:
+        pfad_bin = ROOT / "online" / "inhalt" / "tr.bin"
     tr = alte_daten(pfad_json if not pfad_bin else Path("-"), pfad_bin, code)
+    if pfad_pc:  # bisherige Prüfungen aus pruef.bin weiterführen
+        tr["pruefung"] = alte_daten(Path("-"), pfad_pc, code).get("pruefung") or {}
     if not tr.get("rennen"):
         print("Keine Türkei-Daten.")
         return 1
@@ -330,6 +344,16 @@ def main() -> int:
     for rid, v in sorted(tr["pruefung"].items()):
         if v["t"] == jetzt and not v["ok"]:
             print(" ", rid, "; ".join(v["abw"][:4]))
+    if pfad_pc:
+        agf = {}
+        for r in tr["rennen"]:
+            x = {str(p["nr"]): p["agf"] for p in r.get("p", []) if p.get("agfq") == "bg" and p.get("nr")}
+            if x:
+                agf[r["id"]] = x
+        aus = {"stand": jetzt, "pruefung": tr["pruefung"], "agf": agf}
+        pfad_pc.write_bytes(verschluesseln(json.dumps(aus, ensure_ascii=False, separators=(",", ":")), code))
+        print("Geschrieben:", pfad_pc)
+        return 0
     txt = json.dumps(tr, ensure_ascii=False, separators=(",", ":"))
     if pfad_bin:
         pfad_bin.write_bytes(verschluesseln(txt, code))
