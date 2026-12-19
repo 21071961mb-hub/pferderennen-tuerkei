@@ -112,6 +112,31 @@ def verschluesseln(text: str, code: str) -> bytes:
     return b"FB1" + salt + iv + AESGCM(key).encrypt(iv, gzip.compress(text.encode("utf-8"), 9), None)
 
 
+def code_passt(blob: bytes, code: str) -> bool:
+    """True, wenn sich eine verschlüsselte Datei (FB1-Format) mit diesem Code öffnen lässt."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    if blob[:3] != b"FB1":
+        return False
+    salt, iv = blob[3:19], blob[19:31]
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
+    try:
+        AESGCM(key).decrypt(iv, blob[31:], None)
+        return True
+    except Exception:
+        return False
+
+
+def code_pruefen(code: str) -> bool:
+    """Schutz gegen falschen Code: Die schon online liegenden Dateien (tr.bin/de.bin werden von GitHub
+    mit dem echten Code erneuert) müssen sich mit dem neuen Code öffnen lassen. Gibt es keine, ist alles erlaubt."""
+    ref = [ROOT / "online" / "inhalt" / n for n in ("tr.bin", "de.bin", "seite.bin")]
+    ref = [f for f in ref if f.exists()]
+    return not ref or any(code_passt(f.read_bytes(), code) for f in ref)
+
+
 def main() -> int:
     daten = daten_bauen()
     n_r = len(daten["rennen"])
@@ -135,6 +160,11 @@ def main() -> int:
         assert html.count(alt) == 1, alt
         html = html.replace(alt, "<script>\n" + neu.replace("</script", "<\\/script") + "\n</script>")
 
+    code = os.environ.get("SEITEN_CODE", "")
+    if code and not code_pruefen(code):
+        print("ABBRUCH: Der Zugangscode passt nicht zu den Dateien, die schon online liegen "
+              "(falscher Code in SEITEN_CODE?). Es wurde nichts verändert.")
+        return 1
     # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin") if (ZIEL / "inhalt" / n).exists()}
     if ZIEL.exists():
