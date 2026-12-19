@@ -10,6 +10,9 @@ Ablauf in .github/workflows/aktuell.yml:
   nichts = kein Rennen wartet -> sofort fertig, kein Commit, keine Veröffentlichung
 
 Übernommen werden nur endgültige Ergebnisse (Türkei: Ganyan-Ausschüttung steht da; Deutschland: „Status: Ergebnis“).
+Steht die Reihenfolge schon da, das Ergebnis ist aber noch nicht endgültig, wird nur der Einlauf als „vorl“ gemerkt
+(Seite zeigt „⏳ vorläufig“). Statistik, Modell und virtuelle Wetten nutzen ihn nie.
+Klappt eine Seite nicht (Zeitüberschreitung, Netzfehler), wird sie am Ende der Runde ein 2. Mal geladen.
 Festgeschriebene Tipps werden nie geändert (das macht wetten.py, hier wird nur gelesen und ausgewertet).
 tjk.org wird nie abgerufen.
 """
@@ -160,7 +163,7 @@ def cmd_ergebnisse(a) -> int:
         print("Kein SEITEN_CODE – nichts zu tun.")
         return 0
     stempel = utc_jetzt().strftime("%Y-%m-%d %H:%M UTC")
-    gesamt = 0
+    gesamt, vorl_gesamt = 0, 0
     for land, pfad, zone, fn in (("Türkei", TR_BIN, "Europe/Istanbul", tr_aktuell.live_ergebnisse),
                                  ("Deutschland", DE_BIN, "Europe/Berlin", de_aktuell.live_ergebnisse)):
         daten = _laden(pfad, code)
@@ -168,13 +171,16 @@ def cmd_ergebnisse(a) -> int:
             print(f"{land}: keine Daten")
             continue
         jetzt = jetzt_in(zone)
+        vorher = {r.get("id"): r.get("vorl") for r in daten["rennen"]}
         try:
             neu = fn(daten, jetzt)
         except Exception as e:  # ein Land stoppt das andere nicht
             print(f"{land}: Fehler {e}")
             continue
-        print(f"{land}: {len(neu)} Ergebnisse neu")
-        if not neu:
+        n_vorl = sum(1 for r in daten["rennen"] if r.get("vorl") and not r.get("erg") and r.get("vorl") != vorher.get(r.get("id")))
+        print(f"{land}: {len(neu)} Ergebnisse neu" + (f", {n_vorl} vorläufig (⏳)" if n_vorl else ""))
+        vorl_gesamt += n_vorl
+        if not neu and not n_vorl:
             continue
         log = daten.setdefault("live_log", {})
         for x in neu:
@@ -187,7 +193,7 @@ def cmd_ergebnisse(a) -> int:
         lauf_schreiben(live=stempel)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write(f"neu={gesamt}\n")
+            f.write(f"neu={gesamt}\nvorl={vorl_gesamt}\n")
     return 0
 
 

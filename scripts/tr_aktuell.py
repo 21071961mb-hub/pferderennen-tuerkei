@@ -54,8 +54,8 @@ class Grenze(Exception):
 
 
 class Lader:
-    def __init__(self, max_seiten: int = MAX_SEITEN):
-        self.max, self.n, self.letzter = max_seiten, 0, 0.0
+    def __init__(self, max_seiten: int = MAX_SEITEN, timeout: int = 30):
+        self.max, self.n, self.letzter, self.timeout = max_seiten, 0, 0.0, timeout
 
     def __call__(self, pfad: str) -> str:
         import requests
@@ -68,7 +68,7 @@ class Lader:
                 time.sleep(warte)
             try:
                 self.n += 1
-                r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "tr-TR,tr;q=0.9,de;q=0.5"}, timeout=30)
+                r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "tr-TR,tr;q=0.9,de;q=0.5"}, timeout=self.timeout)
                 self.letzter = time.time()
                 if r.status_code == 200:
                     r.encoding = "utf-8"
@@ -392,6 +392,12 @@ def endgueltig(r: dict) -> bool:
     return bool(r.get("erg")) and any(str(z[0]).strip().upper() == "GANYAN" for z in (r.get("bs") or []))
 
 
+def vorl_einlauf(r: dict) -> list[int]:
+    """Startnummern in Zielreihenfolge eines noch nicht endgültigen Ergebnisses (für „⏳ geçici sonuç“).
+    Wird nur angezeigt; Statistik, Modell und virtuelle Wetten nutzen ausschließlich endgültige Ergebnisse."""
+    return [p["nr"] for p in sorted(r.get("p") or [], key=lambda p: p.get("pl") or 99) if p.get("pl") and p.get("nr")]
+
+
 # ------------------------------------------------------------------ in das Format der Seite bringen
 def fertig_machen(r: dict, bahn: str, datum: str, quelle: str, alt: dict | None) -> dict:
     """Rennen im Format von window.DATEN.rennen. Programmdaten (Form, Box, KGS) aus dem alten Stand behalten."""
@@ -449,6 +455,9 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, laden=None, zurueck: 
         for r in rennen:
             if datum >= heute.isoformat() and r.get("erg") and not endgueltig(r):
                 print(f"  {datum} {bahn} R{r.get('nr')}: Ergebnis noch vorläufig (keine Ganyan-Ausschüttung) – später")
+                bek = nach_bahn_nr(datum, bahn, r.get("nr"))
+                if bek is not None and not bek.get("erg") and vorl_einlauf(r):
+                    bek["vorl"] = vorl_einlauf(r)
                 continue  # am Renntag selbst nur endgültige Ergebnisse
             alt_ = nach_bahn_nr(datum, bahn, r.get("nr"))
             fertig = fertig_machen(r, bahn, datum, pfad, alt_)
@@ -578,40 +587,65 @@ def live_ergebnisse(daten: dict, jetzt: dt.datetime, laden=None) -> list[dict]:
     rennen = daten.setdefault("rennen", [])
     namen = daten.setdefault("namen", {})
     bahnen = sorted({r["b"] for r in rennen if ist_offen(r, jetzt) and r.get("b") in BAHNEN})
+    neu_liste, nochmal = [], []
+    zweiter = None
+    for runde in (1, 2):
+        if runde == 2:
+            if not nochmal:
+                break
+            # 2. Versuch bei Zeitüberschreitung/Netzfehler: kurz warten, längere Wartezeit je Seite
+            print(f"  2. Versuch für {len(nochmal)} Bahn(en) mit längerer Wartezeit")
+            time.sleep(ZWEITER_VERSUCH_PAUSE)
+            zweiter = Lader(4, timeout=60) if isinstance(laden, Lader) else laden  # Tests geben eigene Lader mit
+            bahnen, nochmal = nochmal, []
+        for b in bahnen:
+            pfad = f"/{tr_datum(heute)}/{b}/sonuclar"
+            try:
+                _, _, gelesen = lies_rennen((zweiter or laden)(pfad), heute)
+            except Grenze:
+                break
+            except Exception as e:
+                print("  übersprungen:", pfad, e)
+                if runde == 1 and not str(e).startswith("HTTP 4"):
+                    nochmal.append(b)
+                else:
+                    daten["fehler"] = daten.get("fehler", 0) + 1
+                continue
+            neu_liste += _uebernehmen_live(daten, rennen, namen, gelesen, b, heute, pfad, jetzt)
+    daten["seiten_live"] = laden.n + (zweiter.n if zweiter is not None and zweiter is not laden else 0)
+    return neu_liste
+
+
+ZWEITER_VERSUCH_PAUSE = 20
+
+
+def _uebernehmen_live(daten, rennen, namen, gelesen, b, heute, pfad, jetzt) -> list[dict]:
     neu_liste = []
-    for b in bahnen:
-        pfad = f"/{tr_datum(heute)}/{b}/sonuclar"
-        try:
-            _, _, gelesen = lies_rennen(laden(pfad), heute)
-        except Grenze:
-            break
-        except Exception as e:
-            print("  übersprungen:", pfad, e)
-            daten["fehler"] = daten.get("fehler", 0) + 1
+    for r in gelesen:
+        idx = next((i for i, x in enumerate(rennen) if x.get("d") == heute and x.get("b") == b and x.get("nr") == r.get("nr")), None)
+        alt = rennen[idx] if idx is not None else None
+        if alt is None or alt.get("erg") or not r.get("erg"):
             continue
-        for r in gelesen:
-            idx = next((i for i, x in enumerate(rennen) if x.get("d") == heute and x.get("b") == b and x.get("nr") == r.get("nr")), None)
-            alt = rennen[idx] if idx is not None else None
-            if alt is None or alt.get("erg") or not r.get("erg"):
-                continue
-            if not endgueltig(r):
-                print(f"  {BAHNEN[b]} R{r.get('nr')}: Plätze da, aber noch keine Ganyan-Ausschüttung -> noch vorläufig")
-                continue
-            fertig = fertig_machen(r, b, heute, pfad, alt)
-            fertig["id"] = alt["id"]  # Rennen-ID nie ändern (virtuelle Wetten verweisen darauf)
-            for p in fertig["p"]:
-                for k, n in (("j", "jn"), ("t", "tn")):
-                    if p.get(k) and p.get(n):
-                        namen[p[k]] = p[n]
-                    p.pop(n, None)
-            rennen[idx] = fertig
-            s = start_zeit(alt)
-            verz = round((jetzt - s).total_seconds() / 60) if s else None
-            neu_liste.append({"id": alt["id"], "b": b, "nr": r.get("nr"), "start": alt.get("z"), "verz_min": verz})
-            # öffentliches Log: nur Startnummern, keine Namen
-            einlauf = [str(p.get("nr")) for p in sorted(fertig["p"], key=lambda p: p.get("pl") or 99) if p.get("pl")][:4]
-            print(f"  {BAHNEN[b]} R{r.get('nr')} ({alt.get('z')}): Ergebnis übernommen, {verz} Min nach Start – Einlauf Nr. {'-'.join(einlauf)}")
-    daten["seiten_live"] = laden.n
+        if not endgueltig(r):
+            print(f"  {BAHNEN[b]} R{r.get('nr')}: Plätze da, aber noch keine Ganyan-Ausschüttung -> ⏳ vorläufig angezeigt")
+            v = vorl_einlauf(r)
+            if v and alt.get("vorl") != v:
+                alt["vorl"] = v
+            continue
+        fertig = fertig_machen(r, b, heute, pfad, alt)
+        fertig["id"] = alt["id"]  # Rennen-ID nie ändern (virtuelle Wetten verweisen darauf)
+        for p in fertig["p"]:
+            for k, n in (("j", "jn"), ("t", "tn")):
+                if p.get(k) and p.get(n):
+                    namen[p[k]] = p[n]
+                p.pop(n, None)
+        rennen[idx] = fertig
+        s = start_zeit(alt)
+        verz = round((jetzt - s).total_seconds() / 60) if s else None
+        neu_liste.append({"id": alt["id"], "b": b, "nr": r.get("nr"), "start": alt.get("z"), "verz_min": verz})
+        # öffentliches Log: nur Startnummern, keine Namen
+        einlauf = [str(p.get("nr")) for p in sorted(fertig["p"], key=lambda p: p.get("pl") or 99) if p.get("pl")][:4]
+        print(f"  {BAHNEN[b]} R{r.get('nr')} ({alt.get('z')}): Ergebnis übernommen, {verz} Min nach Start – Einlauf Nr. {'-'.join(einlauf)}")
     return neu_liste
 
 

@@ -32,6 +32,7 @@
         ["j", "t"].forEach(function (f) { if (q[f] && p[f] && q[f] !== p[f] && personPasst(p[f], q[f])) p[f] = q[f]; });
         if (q.o && !p.o) p.o = q.o; // Besitzer (für Ranglisten) nur bei yenibeygir
       });
+      if (!tjk.erg && !r.erg && r.vorl) tjk.vorl = r.vorl; // ⏳ vorläufiger Einlauf, nur Anzeige
       if (!tjk.erg && r.erg) {
         var ip = {}; r.p.forEach(function (p) { ip[p.id] = p; });
         tjk.p.forEach(function (p) { var q = ip[p.id]; if (!q) return; ["pl", "st", "ab", "zs", "gy"].forEach(function (k) { if (q[k] != null && p[k] == null) p[k] = q[k]; }); });
@@ -134,7 +135,7 @@
       // Abstand: auf deutscher-galopp.de zum Vordermann -> kumuliert wie bei TJK
       feld.forEach(function (p) { if (p.pl > 1 && p.ab != null) { kum += p.ab; var q = pf[r.p.indexOf(p)]; q.ab = Math.round(kum * 100) / 100; } });
       D0.rennen.push({ id: r.id, land: "de", d: r.d, b: "de-" + (r.b || slugDe(r.bahn)), bn: r.bahn, z: r.z, nr: r.nr, name: r.name, kat: r.kat, dist: r.dist, boden: r.boden,
-        preis: r.preis, zs: r.zeit_s, src: r.src, prog: r.p.some(function (p) { return p.box; }) ? 1 : 0, erg: r.erg ? 1 : 0, p: pf });
+        preis: r.preis, zs: r.zeit_s, src: r.src, prog: r.p.some(function (p) { return p.box; }) ? 1 : 0, erg: r.erg ? 1 : 0, vorl: r.erg ? undefined : r.vorl, p: pf });
     });
     D0.rennen.sort(function (a, b) { return (a.d + a.b + (a.z || "")).localeCompare(b.d + b.b + (b.z || "")); });
     D0.deStand = E.stand;
@@ -432,8 +433,8 @@
   // Rennknöpfe 1..N eines Renntags (eine Stadt) – gleiche Komponente in „Aktuelle Rennen“ und „Renntage & Prognose“
   function rennKnoepfe(tag, wahl, alle, naechst) {
     return '<div class="akKnoepfe">' + tag.map(function (r) {
-      var cls = (r === wahl && !alle ? "on " : "") + (r.erg ? "fertig " : "") + (r === naechst ? "naechst" : "");
-      return '<button class="akK ' + cls + '" data-nr="' + r.nr + '"><b>' + (r.nr || "?") + "</b><small>" + (r.erg ? "✓ " : "") + esc(zeitTR(r)) + "</small></button>";
+      var cls = (r === wahl && !alle ? "on " : "") + (r.erg ? "fertig " : r.vorl && r.vorl.length ? "vorlK " : "") + (r === naechst ? "naechst" : "");
+      return '<button class="akK ' + cls + '" data-nr="' + r.nr + '"><b>' + (r.nr || "?") + "</b><small>" + (r.erg ? "✓ " : r.vorl && r.vorl.length ? "⏳ " : "") + esc(zeitTR(r)) + "</small></button>";
     }).join("") + '<button class="akK akAlle' + (alle ? " on" : "") + '" data-nr="alle"><b>≡</b><small>alle anzeigen</small></button></div>';
   }
   function naechstesRennen(tag, puffer) { return tag.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > puffer); })[0]; }
@@ -562,7 +563,7 @@
       if (!r.erg) zeilen = e.ord;
       var tipp = e.ord.slice(0, Math.min(5, e.n)).map(function (x) { return '<b class="nr">' + (x.p.nr || "?") + "</b>" + esc(x.p.n); }).join(" · ");
       var sieger = r.p.find(function (p) { return p.pl === 1; });
-      html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + zeitHtml(r) : "") + "</b>" + pruefIcon(r) + "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
+      html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + zeitHtml(r) : "") + "</b>" + pruefIcon(r) + vorlHtml(r) + "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
         "</span><span>" + e.n + " Starter</span>" + (r.preis ? "<span>1. Preis " + r.preis.toLocaleString("de-DE") + (r.land === "de" ? " €" : " TL") + "</span>" : "") +
         '<span class="muted small">' + (r.land === "de" ? "Quelle: " + (/turfsport\.de/.test(r.src || "") ? "turfsport.de" : "deutscher-galopp.de") : r.yb ? "Quelle: yenibeygir.com" : r.prog ? "mit TJK-Programm" : "nur Ergebnisdaten") + (e.marktArt ? " · Markt: " + e.marktArt : "") + "</span></div>" +
         '<div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (sieger ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return '<b class="nr">' + p.nr + "</b>"; }).join("") : "") + "</div>" +
@@ -1210,6 +1211,17 @@
     if (!r.land || r.land === "tr" || tr === r.z) return esc(tr);
     return esc(tr) + ' <small class="ortszeit">(' + ({ tr: "yerel", en: "local" }[window.SPRACHE] || "Ortszeit") + " " + esc(r.z) + ")</small>";
   }
+  // ⏳ vorläufiger Einlauf: Reihenfolge steht, aber noch nicht offiziell (Türkei: Ganyan-Ausschüttung fehlt noch).
+  // Nur Anzeige – Statistik, Modell, Rückprüfung und virtuelle Wetten rechnen weiter nur mit endgültigen Ergebnissen (r.erg).
+  function vorlHtml(r) {
+    if (r.erg || !r.vorl || !r.vorl.length) return "";
+    var sp = window.SPRACHE || "de";
+    var wort = { tr: "geçici sonuç", en: "provisional" }[sp] || "vorläufig";
+    var titel = { tr: "Sıralama kaynakta görünüyor ama henüz resmî değil (Ganyan ödemesi / kesin sonuç bekleniyor). İstatistik ve bahislere ancak kesinleşince girer.",
+      en: "Order shown by the source but not official yet (waiting for the payout / final result). Counts in statistics and bets only once final." }[sp] ||
+      "Reihenfolge steht bei der Quelle, ist aber noch nicht offiziell (Ganyan-Ausschüttung bzw. „Ergebnis“ fehlt noch). Zählt erst in Statistik und Wetten, wenn endgültig.";
+    return ' <span class="pill vorl" title="' + esc(titel) + '">⏳ ' + wort + ": " + r.vorl.slice(0, 5).map(function (n) { return '<b class="nr">' + esc(n) + "</b>"; }).join("") + "</span>";
+  }
   function zeitText(r) { var h = zeitHtml(r); return h.replace(/<[^>]+>/g, ""); }
   function bisStart(r) {
     if (r.d !== heuteISO() || !r.z || r.erg) return "";
@@ -1333,7 +1345,7 @@
     var de = r.land === "de", e = bewerte(r), n = Math.min(5, e.n), html = "";
     var tipp = e.ord.slice(0, n).map(function (y) { return nrB(y.p.nr) + esc(y.p.n); }).join(" · ");
     var erg = r.erg ? r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, b) { return a.pl - b.pl; }) : [];
-    html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + zeitHtml(r) + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + pruefIcon(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
+    html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + zeitHtml(r) + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + pruefIcon(r) + vorlHtml(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
       "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m" + (r.boden ? " · " + esc(r.boden) : "") + "</span><span>" + e.n + " Starter</span>" +
       '<a href="#" data-b="' + esc(r.b) + '" data-d="' + r.d + '" data-nr="' + (r.nr || "") + '" class="small">Details &amp; alle Plätze</a>' + (r.src ? ' <a href="' + esc(r.src) + '" target="_blank" rel="noopener" class="small">Quelle</a>' : "") +
       '</div><div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (erg.length ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + erg.map(function (p) { return nrB(p.nr); }).join("") : "") + "</div>";

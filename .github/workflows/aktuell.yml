@@ -91,14 +91,14 @@ jobs:
         run: python scripts/wetten.py live --bin
       - name: Speichern
         id: speichern
-        if: steps.modus.outputs.modus == 'voll' || steps.live.outputs.neu > 0
+        if: steps.modus.outputs.modus == 'voll' || steps.live.outputs.neu > 0 || steps.live.outputs.vorl > 0
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
           git add online/inhalt/*.bin online/inhalt/lauf.json
           if [ -f tipps/siegel.csv ]; then git add tipps/siegel.csv; fi
           if git diff --cached --quiet; then echo "geaendert=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen)"; else msg="Aktuelle Rennen Türkei und Deutschland, virtuelle Wetten"; fi
+          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen, ${{ steps.live.outputs.vorl }} vorläufig)"; else msg="Aktuelle Rennen Türkei und Deutschland, virtuelle Wetten"; fi
           git commit -m "$msg"
           for i in 1 2 3 4; do
             git pull --rebase && git push && { echo "geaendert=1" >> "$GITHUB_OUTPUT"; exit 0; }

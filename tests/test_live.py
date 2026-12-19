@@ -91,11 +91,46 @@ class TrLive(unittest.TestCase):
         self.assertEqual(self.m.live_ergebnisse(d, dt.datetime(2026, 12, 19, 14, 55), lader), [])
         self.assertEqual(next(x for x in d["rennen"] if x["id"] == self.r1)["erg"], 0)
 
+    def test_live_vorlaeufig_wird_als_vorl_gemerkt(self):
+        d = copy.deepcopy(self.basis)
+        self.m.live_ergebnisse(d, dt.datetime(2026, 12, 19, 14, 55),
+                               Lader({"/19-12-2026/adana/sonuclar": ohne_ausschuettung(lies("yb/sonuc_adana.html"))}))
+        r = next(x for x in d["rennen"] if x["id"] == self.r1)
+        _, _, rr = self.m.lies_rennen(lies("yb/sonuc_adana.html"), "2026-12-19")
+        einlauf = [p["nr"] for p in sorted(rr[0]["p"], key=lambda p: p.get("pl") or 99) if p.get("pl")]
+        self.assertEqual(r["erg"], 0)                  # zählt nirgends …
+        self.assertEqual(r["vorl"], einlauf)           # … wird aber als ⏳ angezeigt
+        self.assertEqual(einlauf[:2], [2, 1])           # wie im Beispiel: Nr. 2 vor Nr. 1
+        # Ausschüttung kommt: endgültiges Ergebnis ersetzt das Rennen, „vorl“ ist weg
+        neu = self.m.live_ergebnisse(d, dt.datetime(2026, 12, 19, 15, 5), Lader({"/19-12-2026/adana/sonuclar": lies("yb/sonuc_adana.html")}))
+        self.assertEqual([x["id"] for x in neu], [self.r1])
+        r = next(x for x in d["rennen"] if x["id"] == self.r1)
+        self.assertEqual(r["erg"], 1)
+        self.assertNotIn("vorl", r)
+
+    def test_zweiter_versuch_bei_zeitueberschreitung(self):
+        d = copy.deepcopy(self.basis)
+        self.m.ZWEITER_VERSUCH_PAUSE = 0
+
+        class Zickig(Lader):
+            def __call__(self, pfad):
+                if pfad.endswith("adana/sonuclar") and pfad not in self.geladen:
+                    self.geladen.append(pfad); self.n += 1
+                    raise RuntimeError("nicht erreichbar: Read timed out")
+                return super().__call__(pfad)
+        lader = Zickig({"/19-12-2026/adana/sonuclar": lies("yb/sonuc_adana.html")})
+        neu = self.m.live_ergebnisse(d, dt.datetime(2026, 12, 19, 14, 55), lader)
+        self.assertEqual([x["id"] for x in neu], [self.r1])
+        self.assertEqual(lader.geladen.count("/19-12-2026/adana/sonuclar"), 2)
+        self.assertEqual(lader.geladen.count("/19-12-2026/istanbul/sonuclar"), 1)   # 404 wird nicht wiederholt
+
     def test_voller_lauf_heute_nur_endgueltig(self):
         seiten = {"/19-12-2026": lies("yb/programm_adana.html"), "/19-12-2026/istanbul": lies("yb/programm_adana.html"),
                   "/19-12-2026/adana/sonuclar": ohne_ausschuettung(lies("yb/sonuc_adana.html"))}
         d = self.m.sammeln({"rennen": []}, dt.date(2026, 12, 19), dt.datetime(2026, 12, 19, 15, 10), Lader(seiten))
-        self.assertEqual(next(x for x in d["rennen"] if x["id"] == self.r1)["erg"], 0)
+        r = next(x for x in d["rennen"] if x["id"] == self.r1)
+        self.assertEqual(r["erg"], 0)
+        self.assertTrue(r.get("vorl"))                  # auch der volle Lauf zeigt den vorläufigen Einlauf
 
     def test_protokoll(self):
         d = copy.deepcopy(self.basis)
@@ -143,6 +178,21 @@ class DeLive(unittest.TestCase):
         vorl = lies("de/ergebnis.html").replace("Status: Ergebnis", "Status: Vorläufiges Ergebnis")
         self.assertEqual(self.m.live_ergebnisse(d, dt.datetime(2026, 12, 13, 11, 7), lambda u: vorl), [])
         self.assertEqual(d["rennen"][0]["erg"], 0)
+        self.assertEqual(d["rennen"][0]["vorl"][:1], [p["nr"] for p in self.m.lies_rennen(vorl)["p"] if p.get("pl") == 1])
+
+    def test_zweiter_versuch(self):
+        d = copy.deepcopy(self.alt)
+        self.m.ZWEITER_VERSUCH_PAUSE = 0
+        aufrufe = []
+
+        def holen(url, timeout=30):
+            aufrufe.append(timeout)
+            if len(aufrufe) == 1:
+                raise RuntimeError("nicht erreichbar: " + url)
+            return lies("de/ergebnis.html")
+        neu = self.m.live_ergebnisse(d, dt.datetime(2026, 12, 13, 11, 7), holen)
+        self.assertEqual(aufrufe, [30, 60])            # 2. Versuch mit längerer Wartezeit
+        self.assertEqual([x["id"] for x in neu], ["DE-1370770"])
 
 
 class Modus(unittest.TestCase):

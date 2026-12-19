@@ -34,14 +34,14 @@ UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
 _letzter = [0.0]
 
 
-def holen(url: str) -> str:
+def holen(url: str, timeout: int = 30) -> str:
     import requests
     warte = PAUSE - (time.time() - _letzter[0])
     if warte > 0:
         time.sleep(warte)
     for versuch in range(3):
         try:
-            r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "de-DE,de"}, timeout=30)
+            r = requests.get(url, headers={"User-Agent": UA, "Accept-Language": "de-DE,de"}, timeout=timeout)
             _letzter[0] = time.time()
             if r.status_code == 200:
                 r.encoding = r.apparent_encoding if not r.encoding or r.encoding.lower() == "iso-8859-1" else r.encoding
@@ -453,6 +453,12 @@ def einordnen(r: dict, rid: str, url: str, datum: str, eintrag: dict, ort: str |
 
 
 # ------------------------------------------------------------------ Live am Renntag (scripts/live.py)
+def vorl_einlauf(r: dict) -> list[int]:
+    """Startnummern in Zielreihenfolge eines noch nicht endgültigen Ergebnisses (nur Anzeige „⏳“)."""
+    return [p["nr"] for p in sorted(r.get("p") or [], key=lambda p: p.get("pl") or 99) if p.get("pl") and p.get("nr")]
+
+
+ZWEITER_VERSUCH_PAUSE = 20
 LIVE_WARTE_MIN = 20
 LIVE_AUFGEBEN_MIN = 180
 
@@ -477,22 +483,35 @@ def live_ergebnisse(daten: dict, jetzt: dt.datetime, holen_=None, max_seiten: in
     Übernimmt nur „Status: Ergebnis“. Ändert `daten` direkt. Gibt die neu übernommenen Rennen zurück."""
     holen_ = holen_ or holen
     rennen = daten.setdefault("rennen", [])
-    neu_liste, n = [], 0
-    for i, alt in enumerate(rennen):
-        if not ist_offen(alt, jetzt) or n >= max_seiten:
-            continue
+    neu_liste, n, nochmal = [], 0, []
+    plan = [(i, 1) for i, alt in enumerate(rennen) if ist_offen(alt, jetzt)]
+    while plan or nochmal:
+        if not plan:  # 2. Versuch bei Zeitüberschreitung/Netzfehler: kurz warten, längere Wartezeit je Seite
+            print(f"  2. Versuch für {len(nochmal)} Rennen mit längerer Wartezeit")
+            time.sleep(ZWEITER_VERSUCH_PAUSE)
+            plan, nochmal = nochmal, []
+        i, versuch = plan.pop(0)
+        alt = rennen[i]
+        if n >= max_seiten:
+            break
         url = re.sub(r"s=[A-Z]$", "s=R", alt["src"])
         n += 1
         try:
-            r = lies_rennen(holen_(url))
+            r = lies_rennen(holen_(url) if versuch == 1 else holen_(url, timeout=60))
         except Exception as e:
             print("  übersprungen:", url, e)
-            daten["fehler"] = daten.get("fehler", 0) + 1
+            if versuch == 1 and not str(e).startswith("HTTP 4"):
+                nochmal.append((i, 2))  # am Ende der Runde noch einmal
+            else:
+                daten["fehler"] = daten.get("fehler", 0) + 1
             continue
         if not r.get("erg"):
             continue
         if not endgueltig(r):
-            print(f"  {alt.get('bahn')} R{alt.get('nr')}: Plätze da, Status „{r.get('status')}“ -> noch nicht endgültig")
+            print(f"  {alt.get('bahn')} R{alt.get('nr')}: Plätze da, Status „{r.get('status')}“ -> ⏳ vorläufig angezeigt")
+            v = vorl_einlauf(r)
+            if v and alt.get("vorl") != v:
+                alt["vorl"] = v
             continue
         eintrag = {k: alt.get(k) for k in ("z", "nr", "name", "kat", "dist", "preis")}
         fertig = einordnen(r, alt["id"], url, alt["d"], eintrag, alt.get("bahn"))
@@ -553,6 +572,8 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
                 if r["erg"] and tag["d"] >= heute.isoformat() and not endgueltig(r):
                     # am Renntag selbst nur endgültige Ergebnisse: Plätze wieder weg, als Starterliste behalten
                     print(f"  {tag['d']} R{eintrag.get('nr')}: Ergebnis noch nicht endgültig (Status {r.get('status')}) – später")
+                    if vorl_einlauf(r):
+                        r["vorl"] = vorl_einlauf(r)
                     for p in r["p"]:
                         p.pop("pl", None)
                     r["erg"] = 0
