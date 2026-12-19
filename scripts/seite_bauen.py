@@ -158,6 +158,12 @@ def main() -> int:
         import tr_archiv
         de_js += "\nwindow.TR_ARCHIV=" + json.dumps(tr_archiv.kompakt(tr_archiv.lade_roh()), ensure_ascii=False,
                                                    separators=(",", ":")) + ";"
+    # Virtuelle Wetten: online aus inhalt/wetten_*.bin; die lokale Vorschau ohne Code bekommt sie eingebettet
+    if not os.environ.get("SEITEN_CODE"):
+        for name, datei in (("WETTEN_RUECK", "wetten_rueck.json"), ("WETTEN_LIVE", "wetten_live.json")):
+            f = ROOT / "daten" / "TR_AKTUELL" / datei
+            if f.exists():
+                de_js += f"\nwindow.{name}=" + f.read_text(encoding="utf-8").strip() + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
              ('<script src="daten.js"></script>', daten_js), ('<script src="de.js"></script>', de_js),
@@ -173,7 +179,7 @@ def main() -> int:
         return 1
     # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin")
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin")
                 if (ZIEL / "inhalt" / n).exists()}
     code = os.environ.get("SEITEN_CODE", "")
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt

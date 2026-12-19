@@ -161,6 +161,18 @@
   <section id="t-vater" class="sec-hidden"><div class="card"><div class="row" id="vFilter"></div></div><div class="card"><div class="tablewrap" id="vOut"></div></div></section>
   <section id="t-bahnen" class="sec-hidden"><div id="bOut"></div></section>
   <section id="t-rueck" class="sec-hidden">
+    <div class="card" id="wkCard">
+      <h2>Virtuelle Wetten (nur Spielgeld)</h2>
+      <div class="row">
+        <label class="f">Zeitraum<select id="wkQuelle"><option value="live">live seit 19.12.2026 (vor dem Rennen festgeschrieben)</option><option value="rueck">rückwirkend (1 Jahr, nur Daten bis zum Vortag)</option></select></label>
+        <label class="f">Land<select id="wkLand"><option value="">alle</option><option value="tr">🇹🇷 Türkei</option><option value="de">🇩🇪 Deutschland</option></select></label>
+        <label class="f">Wettart<select id="wkArt"><option value="">alle</option><option value="altili1000">Altılı (unter 1.000 TL)</option><option value="altili5000">Altılı (unter 5.000 TL)</option><option value="ikili">İkili (100 TL)</option><option value="zweier">Zweierwette (10 €)</option><option value="dreier">Dreierwette (10 €)</option></select></label>
+        <label class="f">Stadt<select id="wkStadt"><option value="">alle</option></select></label>
+        <label class="f">Verlauf<select id="wkAnsicht"><option value="monat">je Monat</option><option value="tag">je Tag</option></select></label>
+      </div>
+      <p class="hint">Kein echtes Geld, keine Wettberatung. Regeln: je Land die beliebtesten Wettarten, höchstens 2 Wettarten je Renntag und Stadt. Türkei: 2 Altılı-Kupons auf die 1. Altılı (unter 1.000 TL und unter 5.000 TL, Birim 1,25 TL, in Diyarbakır, Elazığ und Şanlıurfa 1 TL) und je Koşu 1 İkili (sırasız) zu 100 TL. Deutschland: je Rennen 1 Zweierwette und 1 Dreierwette (genaue Reihenfolge) zu je 10 €. Tipps nur vom Modell (ohne AGF/Quoten), mit Daten bis vor dem Rennen. Auszahlungen sind die echten (TR: yenibeygir.com, 6'lı je Kolon; DE: deutscher-galopp.de, Quote zu 1 €). Fehlt eine Quote, zählt nur der Treffer.</p>
+      <div id="wkOut"><p class="muted">Lade …</p></div>
+    </div>
     <div class="card">
       <h2>Rückprüfung: Wie oft lag das Modell richtig?</h2>
       <div class="row">

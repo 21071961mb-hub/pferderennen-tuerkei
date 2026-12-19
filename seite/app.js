@@ -625,6 +625,7 @@
   function rueckInit() {
     stadtOptionen($("rkStadt"), true, "");
     $("rkArt").onchange = rueckZeigen; $("rkStadt").onchange = rueckZeigen;
+    wettenLaden(wettenInit);
   }
   function rueckZeigen() {
     var art = $("rkArt").value, b = $("rkStadt").value;
@@ -656,6 +657,159 @@
     sortierbar($("rkOut").querySelector("table"));
   }
   function kachel(v, l) { return '<div class="tile"><div class="v">' + v + '</div><div class="l">' + l + "</div></div>"; }
+
+  // ------------------------------------------------------------------ Rückprüfung: Virtuelle Wetten (Spielgeld)
+  // Daten: inhalt/wetten_rueck.bin (rückwirkend, einmal gerechnet) und inhalt/wetten_live.bin (GitHub schreibt Tipps
+  // vor dem Rennen fest und wertet aus, scripts/wetten.py). Die Seite rechnet hier nur Summen.
+  var WET = { r: window.WETTEN_RUECK || null, l: window.WETTEN_LIVE || null, geladen: false };
+  var WART = { altili1000: "Altılı (unter 1.000 TL)", altili5000: "Altılı (unter 5.000 TL)", ikili: "İkili (100 TL)", zweier: "Zweierwette (10 €)", dreier: "Dreierwette (10 €)" };
+  function wArt(w) { return w.t === "altili" ? "altili" + w.budget : w.t; }
+  function wettenLaden(fertig) {
+    if (WET.geladen) { fertig(); return; }
+    var code = zugangscode();
+    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { WET.geladen = true; fertig(); return; }
+    Promise.all([
+      binLaden("wetten_rueck.bin", code, false).then(function (d) { WET.r = d; }).catch(function () {}),
+      binLaden("wetten_live.bin", code, true).then(function (d) { WET.l = d; }).catch(function () {})
+    ]).then(function () { WET.geladen = true; fertig(); });
+  }
+  function geld(x, land) {
+    if (x == null || isNaN(x)) return "–";
+    var s = Math.round(x).toLocaleString(window.SPRACHE === "en" ? "en-US" : "de-DE");
+    return s + (land === "de" ? " €" : " TL");
+  }
+  function wettenListe() {
+    if ($("wkQuelle").value === "rueck") return (WET.r && WET.r.wetten) || [];
+    var out = [];
+    if (WET.l && WET.l.tage) Object.keys(WET.l.tage).forEach(function (k) { var t = WET.l.tage[k]; t.wetten.forEach(function (w) { w._fest = t.fest; out.push(w); }); });
+    return out;
+  }
+  function wSumme(l) {
+    var m = { n: l.length, gew: 0, e: 0, a: 0, t: 0, tq: 0, offen: 0, ung: 0, b6: 0, b5: 0, alt: 0 };
+    l.forEach(function (w) {
+      if (w.st === "offen") { m.offen++; return; }
+      if (w.st === "ungueltig") { m.ung++; return; }
+      if (w.t === "altili") { m.alt++; if (w.beine === 6) m.b6++; if (w.beine === 5) m.b5++; }
+      if (w.st === "treffer_ohne_quote") { m.tq++; return; }
+      if (w.aus == null) return;
+      m.gew++; m.e += w.e; m.a += w.aus; if (w.st === "gewonnen") m.t++;
+    });
+    m.g = m.a - m.e; m.roi = m.e ? m.g / m.e : null; m.quote = (m.gew + m.tq) ? (m.t + m.tq) / (m.gew + m.tq) : null;
+    return m;
+  }
+  function roiHtml(x) { return x == null ? "–" : '<span class="' + (x >= 0 ? "ok" : "bad") + '">' + (x >= 0 ? "+" : "") + (100 * x).toFixed(1) + " %</span>"; }
+  function wettenInit() {
+    var st = {}; ((WET.r && WET.r.wetten) || []).concat(wettenListe()).forEach(function (w) { st[w.b] = 1; });
+    $("wkStadt").innerHTML = '<option value="">alle</option>' + Object.keys(st).sort().map(function (b) { return '<option value="' + esc(b) + '">' + esc(BAHN_NAME[b] || b) + "</option>"; }).join("");
+    ["wkQuelle", "wkLand", "wkArt", "wkStadt", "wkAnsicht"].forEach(function (id) { $(id).onchange = wettenZeigen; });
+    if (!(WET.l && WET.l.tage && Object.keys(WET.l.tage).length)) $("wkQuelle").value = "rueck"; // noch keine Live-Tipps
+    wettenZeigen();
+  }
+  function wettenZeigen() {
+    var quelle = $("wkQuelle").value, land = $("wkLand").value, art = $("wkArt").value, stadt = $("wkStadt").value;
+    var alle = wettenListe();
+    var l = alle.filter(function (w) { return (!land || w.l === land) && (!art || wArt(w) === art) && (!stadt || w.b === stadt); });
+    var html = "";
+    if (!alle.length) {
+      $("wkOut").innerHTML = '<p class="warn">' + (quelle === "live" ? "Noch keine festgeschriebenen Live-Tipps. GitHub schreibt sie alle 3 Stunden für heute und morgen fest, spätestens 20 Minuten vor dem 1. Rennen." : "Keine rückwirkenden Wetten geladen.") + "</p>";
+      return;
+    }
+    // Kacheln je Land (TL und € nicht mischen)
+    ["tr", "de"].forEach(function (ld) {
+      var x = l.filter(function (w) { return w.l === ld; }); if (!x.length) return;
+      var m = wSumme(x);
+      html += "<h3>" + (ld === "tr" ? "🇹🇷 Türkei" : "🇩🇪 Deutschland") + "</h3>" + '<div class="tiles">' +
+        kachel(m.n, "Wetten") + kachel(geld(m.e, ld), "Einsatz") + kachel(geld(m.a, ld), "Auszahlung") +
+        kachel('<span class="' + (m.g >= 0 ? "ok" : "bad") + '">' + (m.g >= 0 ? "+" : "") + geld(m.g, ld) + "</span>", "Gewinn / Verlust") + kachel(roiHtml(m.roi), "ROI") +
+        kachel(m.t + m.tq, "Treffer") + kachel(m.quote == null ? "–" : pct(m.quote, 1), "Trefferquote") +
+        (m.alt ? kachel(m.b6 + " / " + m.b5, "Altılı 6/6 · 5/6") : "") + (m.offen ? kachel(m.offen, "noch offen") : "") + "</div>";
+    });
+    // Übersicht je Land und Wettart
+    var gr = {}; l.forEach(function (w) { var k = w.l + "|" + wArt(w); (gr[k] = gr[k] || []).push(w); });
+    html += "<h3>Je Wettart</h3>" + '<div class="tablewrap">' + tabelle([["Land", "l"], ["Wettart", "l"], ["Wetten"], ["gewertet"], ["Treffer"], ["Trefferquote"], ["Einsatz"], ["Auszahlung"], ["Gewinn / Verlust"], ["ROI"], ["6/6"], ["5/6"], ["ohne Quote / nicht angeboten"]],
+      Object.keys(gr).sort().map(function (k) {
+        var x = gr[k], m = wSumme(x), ld = x[0].l, istA = x[0].t === "altili";
+        return "<tr>" + td(ld === "tr" ? "🇹🇷" : "🇩🇪") + td(WART[wArt(x[0])] || wArt(x[0]), null, "l") + td(m.n) + td(m.gew) + td(m.t + m.tq, m.t + m.tq) + td(m.quote == null ? "–" : pct(m.quote, 1), m.quote) +
+          td(geld(m.e, ld), m.e) + td(geld(m.a, ld), m.a) + td(geld(m.g, ld), m.g) + td(roiHtml(m.roi), m.roi) + td(istA ? m.b6 : "–") + td(istA ? m.b5 : "–") + td(m.ung + m.tq) + "</tr>";
+      })) + "</div>";
+    // Verlauf je Monat / Tag
+    var tag = $("wkAnsicht").value === "tag", ver = {};
+    l.forEach(function (w) { var k = (tag ? w.d : w.d.slice(0, 7)) + "|" + w.l; (ver[k] = ver[k] || []).push(w); });
+    var kum = { tr: 0, de: 0 };
+    var vz = Object.keys(ver).sort().map(function (k) {
+      var x = ver[k], m = wSumme(x), ld = x[0].l, p = k.split("|")[0]; kum[ld] += m.g;
+      return "<tr>" + td(tag ? fmtD(p) : p.slice(5) + "/" + p.slice(0, 4), p) + td(ld === "tr" ? "🇹🇷" : "🇩🇪") + td(m.n) + td(m.t + m.tq) + td(geld(m.e, ld), m.e) + td(geld(m.a, ld), m.a) + td(geld(m.g, ld), m.g) + td(roiHtml(m.roi), m.roi) + td(geld(kum[ld], ld), kum[ld]) + "</tr>";
+    }).reverse();
+    html += "<h3>" + (tag ? "Verlauf je Tag" : "Verlauf je Monat") + "</h3>" + '<div class="tablewrap" style="max-height:420px;overflow:auto">' + tabelle([["Zeitraum"], ["Land"], ["Wetten"], ["Treffer"], ["Einsatz"], ["Auszahlung"], ["Gewinn / Verlust"], ["ROI"], ["Summe bis dahin"]], vz) + "</div>";
+    html += wettenVerbessern(l, quelle);
+    html += wettenEinzeln(l);
+    if (quelle === "live") html += wettenSiegel();
+    $("wkOut").innerHTML = html;
+    $("wkOut").querySelectorAll("table").forEach(sortierbar);
+  }
+  function wettenVerbessern(l, quelle) {
+    var einzel = l.filter(function (w) { return w.t !== "altili"; });
+    function distK(d) { return d == null ? "?" : d <= 1300 ? "bis 1300 m" : d <= 1700 ? "1301–1700 m" : d <= 2100 ? "1701–2100 m" : "über 2100 m"; }
+    function feldK(n) { return n <= 7 ? "bis 7 Starter" : n <= 10 ? "8–10 Starter" : n <= 13 ? "11–13 Starter" : "14+ Starter"; }
+    var dims = [["Stadt", function (w) { return BAHN_NAME[w.b] || w.b; }], ["Boden", function (w) { return w.boden || "?"; }], ["Distanz", function (w) { return distK(w.dist); }],
+      ["Feldgröße", function (w) { return feldK(w.n || 0); }], ["Kategorie", function (w) { return w.kat || "?"; }]];
+    var html = "<h3>Selbst verbessern: Wo liegt das Modell besser oder schlechter?</h3>" +
+      '<p class="hint">Einzelwetten (İkili, Zweier-, Dreierwette) nach Merkmal des Rennens. Unter 30 gewerteten Wetten ist der Unterschied meist Zufall (grau).</p>';
+    if (!einzel.length) return html + '<p class="muted">Noch keine Einzelwetten.</p>';
+    html += '<div class="row" style="align-items:flex-start">';
+    dims.forEach(function (dm) {
+      var g = {}; einzel.forEach(function (w) { var k = w.l + "|" + dm[1](w); (g[k] = g[k] || []).push(w); });
+      var z = Object.keys(g).map(function (k) { return { k: k, m: wSumme(g[k]), ld: g[k][0].l }; }).filter(function (x) { return x.m.gew + x.m.tq > 0; })
+        .sort(function (a, b) { return (b.m.roi == null ? -9 : b.m.roi) - (a.m.roi == null ? -9 : a.m.roi); });
+      html += '<div class="tablewrap" style="flex:1 1 300px;max-height:320px;overflow:auto">' + tabelle([[dm[0], "l"], ["gewertet"], ["Trefferquote"], ["ROI"]], z.map(function (x) {
+        var wenig = x.m.gew + x.m.tq < 30;
+        return '<tr' + (wenig ? ' class="muted"' : "") + ">" + td((x.ld === "tr" ? "🇹🇷 " : "🇩🇪 ") + esc(x.k.split("|")[1]), null, "l") + td(x.m.gew + x.m.tq) + td(x.m.quote == null ? "–" : pct(x.m.quote, 1), x.m.quote) + td(roiHtml(x.m.roi), x.m.roi) + "</tr>";
+      })) + "</div>";
+    });
+    html += "</div>";
+    var V = WET.r && WET.r.verbessern;
+    if (V && quelle === "rueck") {
+      var std = V.varianten[0];
+      html += "<h3>Welche Einstellungen wären rückblickend besser gewesen?</h3>" +
+        '<p class="hint">Log-Loss des Siegers (kleiner = besser) und wie oft unser Tipp 1 gewonnen hat. Training: Rennen vor ' + fmtD(V.grenze) + ", Test: ab " + fmtD(V.grenze) +
+        ". Nur eine Änderung, die im Training UND im Test besser ist (grün), ist ein echter Hinweis – alles andere ist wahrscheinlich Überanpassung (das Modell lernt den Zufall der Vergangenheit). Zum Vergleich der Markt (Ganyan-Schlussquote, vor dem Rennen nicht bekannt): Training " +
+        V.markt.train.ll.toFixed(3) + " / " + pct(V.markt.train.top, 1) + ", Test " + V.markt.test.ll.toFixed(3) + " / " + pct(V.markt.test.top, 1) + ".</p>" +
+        '<div class="tablewrap">' + tabelle([["Einstellung", "l"], ["Log-Loss Training"], ["Tipp 1 gewinnt (Training)"], ["Log-Loss Test"], ["Tipp 1 gewinnt (Test)"], ["Urteil", "l"]], V.varianten.map(function (v) {
+          var besser = v.name !== "Standard" && v.train_ll < std.train_ll && v.test_ll < std.test_ll;
+          var schlechter = v.train_ll > std.train_ll && v.test_ll > std.test_ll;
+          return "<tr" + (besser ? ' style="background:#e9f7ee"' : "") + ">" + td(esc(v.name), null, "l") + td(v.train_ll.toFixed(3), v.train_ll) + td(pct(v.train_top, 1), v.train_top) + td(v.test_ll.toFixed(3), v.test_ll) + td(pct(v.test_top, 1), v.test_top) +
+            td(v.name === "Standard" ? "Ausgangspunkt" : besser ? "besser in beiden Zeiträumen" : schlechter ? "schlechter" : "unklar", null, "l") + "</tr>";
+        })) + "</div>";
+    }
+    return html;
+  }
+  function wettenEinzeln(l) {
+    var x = l.slice().sort(function (a, b) { return (b.d + (b.z || "") + b.b).localeCompare(a.d + (a.z || "") + a.b); }).slice(0, 300);
+    var ST = { gewonnen: '<span class="ok">✅ gewonnen</span>', verloren: '<span class="bad">❌ verloren</span>', offen: "⏳ offen", ungueltig: "– nicht angeboten", treffer_ohne_quote: "✅ Treffer (Quote fehlt)" };
+    return "<h3>Einzelne Wetten (neueste 300)</h3>" + '<div class="tablewrap" style="max-height:520px;overflow:auto">' + tabelle([["Datum"], ["Stadt", "l"], ["Koşu / Rennen"], ["Wettart", "l"], ["Tipp", "l"], ["Einlauf", "l"], ["Einsatz"], ["Auszahlung"], ["Status", "l"]],
+      x.map(function (w) {
+        var tipp, einl, ko;
+        if (w.t === "altili") {
+          tipp = w.sel.map(function (s) { return s.join(","); }).join(" / ") + ' <span class="muted small">(' + w.kolon + " Kolon × " + String(w.birim).replace(".", ",") + " TL" + (w.misli > 1 ? " × " + w.misli : "") + ")</span>";
+          einl = w.beine != null ? w.beine + "/6" : "–"; ko = w.nrs[0] + "–" + w.nrs[5] + ". Koşu";
+        } else {
+          tipp = w.tip.join(w.t === "ikili" ? " + " : " – ");
+          einl = w.einl ? w.einl.map(function (n) { return n == null ? "?" : n; }).join(" – ") : "–"; ko = (w.nr || "") + ". " + (w.z || "");
+        }
+        return "<tr>" + td(fmtD(w.d), w.d) + td(esc(BAHN_NAME[w.b] || w.b), null, "l") + td(ko) + td(WART[wArt(w)] || w.t, null, "l") + td(tipp, null, "l") + td(einl, null, "l") +
+          td(geld(w.e, w.l), w.e) + td(w.aus == null ? "–" : geld(w.aus, w.l), w.aus) + td(ST[w.st] || w.st || "", null, "l") + "</tr>";
+      })) + "</div>";
+  }
+  function wettenSiegel() {
+    var t = (WET.l && WET.l.tage) || {};
+    var z = Object.keys(t).sort().reverse().map(function (k) {
+      var v = t[k], p = k.split("|");
+      return "<tr>" + td(fmtD(p[1]), p[1]) + td(p[0] === "tr" ? "🇹🇷" : "🇩🇪") + td(esc(BAHN_NAME[p[2]] || p[2]), null, "l") + td(esc(v.fest)) + td(esc(v.erstes.slice(11)) + ' <span class="muted small">' + esc(v.zone) + "</span>") + td(v.wetten.length) + td('<code class="small">' + esc(v.hash.slice(0, 16)) + "…</code>", null, "l") + "</tr>";
+    });
+    return "<h3>Siegel: wann wurden die Tipps festgeschrieben?</h3>" +
+      '<p class="hint">Jeder Renntag wird genau einmal vor dem 1. Rennen festgeschrieben und danach nie geändert. Der Fingerabdruck (SHA-256) der Tipps steht mit Datum öffentlich bei GitHub in tipps/siegel.csv – so kann jeder nachprüfen, dass nichts nachträglich verändert wurde.</p>' +
+      '<div class="tablewrap">' + tabelle([["Renntag"], ["Land"], ["Stadt", "l"], ["festgeschrieben (UTC)"], ["1. Rennen"], ["Wetten"], ["Fingerabdruck", "l"]], z) + "</div>";
+  }
 
   // ------------------------------------------------------------------ Tab: Aktuelle Rennen (alle Länder)
   function heuteISO(plus) { var t = new Date(); t.setDate(t.getDate() + (plus || 0)); t.setMinutes(t.getMinutes() - t.getTimezoneOffset()); return t.toISOString().slice(0, 10); }

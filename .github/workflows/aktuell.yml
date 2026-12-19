@@ -1,6 +1,8 @@
 # Aktuelle Rennen: alle 3 Stunden
 #   Türkei:      Programm und Ergebnisse von yenibeygir.com      -> online/inhalt/tr.bin
 #   Deutschland: Starterlisten und Ergebnisse von deutscher-galopp.de -> online/inhalt/de.bin
+#   Virtuelle Wetten: Tipps für heute/morgen festschreiben (einmal, nie ändern) -> online/inhalt/wetten_live.bin,
+#                     Fingerabdruck öffentlich in tipps/siegel.csv
 # beides mit dem Zugangscode verschlüsselt, danach wird die Seite neu veröffentlicht.
 # Ein Fehler in einem Teil stoppt den anderen nicht.
 # Braucht das Repository-Secret SEITEN_CODE (gleicher Code wie in zugangscode.txt auf dem PC).
@@ -50,14 +52,19 @@ jobs:
         if: steps.code.outputs.ok == '1'
         continue-on-error: true
         run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
+      - name: Virtuelle Wetten (Tipps vor dem Rennen festschreiben, Ergebnisse auswerten)
+        if: steps.code.outputs.ok == '1'
+        continue-on-error: true
+        run: python scripts/wetten.py live --bin
       - name: Speichern
         if: steps.code.outputs.ok == '1'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
-          git add online/inhalt/de.bin online/inhalt/tr.bin 2>/dev/null || git add online/inhalt/*.bin
+          git add online/inhalt/*.bin
+          if [ -f tipps/siegel.csv ]; then git add tipps/siegel.csv; fi
           git diff --cached --quiet && exit 0
-          git commit -m "Aktuelle Rennen Türkei und Deutschland"
+          git commit -m "Aktuelle Rennen Türkei und Deutschland, virtuelle Wetten"
           git pull --rebase && git push
       - name: Nur verschlüsselte Seite veröffentlichen
         if: steps.code.outputs.ok == '1'

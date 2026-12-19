@@ -28,6 +28,7 @@ TAGE_VORAUS = 10          # eine Woche + Wochenende danach
 TAGE_ZURUECK = 4          # gelaufene Renntage, deren Ergebnisse geholt werden
 ERSTLAUF_ZURUECK = 21     # beim ersten Lauf (noch kein Archiv) so weit zurück, damit Form-Daten da sind
 ARCHIV_TAGE = 730         # so lange bleiben Ergebnisse im Archiv
+QUOTEN_NACHHOLEN = 40     # je Lauf so viele ältere Ergebnisse ohne Wettquoten erneut lesen
 UA = "Mozilla/5.0 (compatible; Pferderennen-Statistik privat; 1 Seite/3s)"
 
 _letzter = [0.0]
@@ -107,6 +108,30 @@ def iso(datum_de: str) -> str:
 def slug(s: str) -> str:
     s = s.lower().replace("ü", "ue").replace("ö", "oe").replace("ä", "ae").replace("ß", "ss")
     return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+# Wettarten in "Quoten zu 1 €: Siegwette 15,5 - Platzwette 4,1 / 3,9 / 3,4 - Zweierwette 103,3 - Dreierwette 930,4 - …"
+_WETTEN = {"siegwette": "sieg", "platzwette": "platz", "zweierwette": "zweier", "dreierwette": "dreier",
+           "viererwette": "vierer", "platz-zwilling-wette": "zwilling"}
+
+
+def quoten(flach: str) -> dict | None:
+    """Ausschüttungen je 1 € Einsatz von der Ergebnisseite (deutscher-galopp.de). Platz/Zwilling: Liste."""
+    m = re.search(r"Quoten zu 1\s*€:?\s*(.+?)(?=ZEIT DES RENNENS|STARTZEIT|STARTER:|NICHTSTARTER|$)", flach)
+    if not m:
+        return None
+    out = {}
+    for teil in re.split(r"\s+-\s+", m.group(1)):
+        k = re.match(r"([A-Za-zÄÖÜäöüß-]+)\s*(.*)$", teil.strip())
+        if not k or k.group(1).lower() not in _WETTEN:
+            continue
+        art, rest = _WETTEN[k.group(1).lower()], k.group(2)
+        werte = [zahl(x) for x in rest.split("/")]
+        werte = [w for w in werte if w]
+        if not werte:
+            continue
+        out[art] = werte if art in ("platz", "zwilling") else werte[0]
+    return out or None
 
 
 # ------------------------------------------------------------------ Seiten lesen
@@ -286,6 +311,9 @@ def lies_rennen(html: str) -> dict:
             r["zeit_s"] = round(sum(float(x) * 60 ** i for i, x in enumerate(reversed(teile))), 2)
         except ValueError:
             pass
+    q = quoten(flach)
+    if q:
+        r["quoten"] = q
     m = re.search(r"NICHTSTARTER:\s*([^A-Z]{0,200}?)(?=\s+[A-ZÄÖÜ]{4,}|$)", flach)
     if m and m.group(1).strip(" -:"):
         r["ns_text"] = m.group(1).strip()
@@ -394,6 +422,14 @@ def alte_daten(pfad_json: Path, pfad_bin: Path | None, code: str) -> dict:
 
 
 # ------------------------------------------------------------------ Ablauf
+def _seitentext(html: str) -> str:
+    from bs4 import BeautifulSoup
+    soup = BeautifulSoup(html, "html.parser")
+    for x in soup(["script", "style", "noscript"]):
+        x.decompose()
+    return soup.get_text("\n", strip=True)
+
+
 def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
     alt_r = {r["id"]: r for r in alt.get("rennen", [])}
     neu: dict[str, dict] = {}
@@ -453,6 +489,17 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime) -> dict:
             r["b"] = slug(r["bahn"])
             neu[rid] = {k: v for k, v in r.items() if v not in (None, "", [])} | {"p": r["p"]}
             print(f"  {r['d']} {r.get('z')} {r['bahn']} R{r.get('nr')}: {len(r['p'])} Pferde{' (Ergebnis)' if r['erg'] else ''}")
+    # Ältere Ergebnisse ohne Wettquoten (vor Dez. 2026 nicht gelesen): nach und nach nachholen (virtuelle Wetten)
+    nach = [r for r in neu.values() if r.get("erg") and "quoten" not in r and not r.get("ohne_quoten") and r.get("src")]
+    for r in sorted(nach, key=lambda r: r.get("d", ""), reverse=True)[:QUOTEN_NACHHOLEN]:
+        try:
+            q = quoten(re.sub(r"\s+", " ", _seitentext(holen(r["src"]))))
+        except Exception as e:
+            print("  Quoten nicht geholt:", r["src"], e); fehler += 1; continue
+        if q:
+            r["quoten"] = q
+        else:
+            r["ohne_quoten"] = 1
     rennen = sorted(neu.values(), key=lambda r: (r.get("d", ""), r.get("b", ""), r.get("z") or "", r.get("nr") or 0))
     return {"stand": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "quelle": "deutscher-galopp.de",
             "rennen": rennen, "fehler": fehler}

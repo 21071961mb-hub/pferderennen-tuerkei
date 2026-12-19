@@ -1,0 +1,571 @@
+"""Virtuelle Wetten (nur Spielgeld, kein echtes Geld) und ihre Auswertung.
+
+  python scripts/wetten.py rueck            # rückwirkend über das ganze Archiv -> online/inhalt/wetten_rueck.bin
+  python scripts/wetten.py live             # neue Tipps VOR dem Rennen festschreiben + Ergebnisse auswerten
+                                            #   -> online/inhalt/wetten_live.bin + tipps/siegel.csv
+
+Regeln (Boylu): je Land die beliebtesten Wettarten, höchstens 2 verschiedene Wettarten je Renntag und Stadt.
+  Türkei:      6'lı Ganyan (Altılı): 2 Kupons je Renntag/Stadt auf die 1. Altılı (Einsatz < 1.000 TL und < 5.000 TL),
+               Birim 1,25 TL (Diyarbakır, Elazığ, Şanlıurfa 1 TL), mindestens 20 TL.
+               İkili (sırasız): je Koşu 1 Kombination, 100 TL.
+  Deutschland: Zweierwette und Dreierwette, je Rennen 1 Kombination zu 10 €.
+
+Ehrlichkeit:
+  - Tipps nutzen nur das Modell (seite/app.js bewerte, hier scripts/modell.py) mit Läufen VOR dem Renntag.
+    Der Markt (AGF/Ganyan) wird nicht benutzt, weil er beim Festschreiben noch nicht feststeht.
+  - Auszahlungen sind die echten: TR von yenibeygir.com (6'lı je Kolon = Tevzi/bilen, İkili je 1 TL),
+    DE "Quoten zu 1 €" von deutscher-galopp.de. Fehlt eine Quote, zählt nur Treffer/kein Treffer, nie ein Betrag.
+  - Live-Tipps werden einmal festgeschrieben und nie geändert; tipps/siegel.csv (öffentlich, bei GitHub mit
+    Zeitstempel) enthält je Renntag den SHA-256 der Tipps. tjk.org wird nie abgerufen.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+import hashlib
+import itertools
+import json
+import math
+import os
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from de_aktuell import entschluesseln, verschluesseln  # noqa: E402
+from modell import Modell, p_dreier_sirali, p_paar_sirali, p_paar_sirasiz, STANDARD  # noqa: E402
+import tr_daten  # noqa: E402
+
+ROOT = Path(__file__).resolve().parent.parent
+RUECK_BIN = ROOT / "online" / "inhalt" / "wetten_rueck.bin"
+LIVE_BIN = ROOT / "online" / "inhalt" / "wetten_live.bin"
+RUECK_JSON = ROOT / "daten" / "TR_AKTUELL" / "wetten_rueck.json"   # nur PC
+LIVE_JSON = ROOT / "daten" / "TR_AKTUELL" / "wetten_live.json"     # nur PC (ohne Code)
+SIEGEL = ROOT / "tipps" / "siegel.csv"
+
+LIVE_START = "2026-12-19"
+BIRIM = {"diyarbakir": 1.0, "elazig": 1.0, "sanliurfa": 1.0}
+BIRIM_STANDARD = 1.25
+ALTILI_BUDGETS = (1000, 5000)      # Einsatz jeweils KLEINER als dieser Betrag
+MIN_KUPON = 20.0
+IKILI_EINSATZ = 100
+DE_EINSATZ = 10
+VORLAUF_MIN = 20                    # Tipps spätestens 20 min vor dem 1. Rennen des Tages festschreiben
+ZONE = {"tr": "Europe/Istanbul", "de": "Europe/Berlin"}
+VERSION = 1
+
+
+# ------------------------------------------------------------------ Hilfen
+def birim(bahn: str) -> float:
+    return BIRIM.get(bahn, BIRIM_STANDARD)
+
+
+def feld(r: dict) -> list[dict]:
+    return [p for p in r["p"] if p.get("st") != "nichtstarter"]
+
+
+def sieger_nrs(r: dict) -> list[int]:
+    return sorted(p["nr"] for p in r["p"] if p.get("pl") == 1 and p.get("nr") is not None)
+
+
+def einlauf(r: dict, k: int) -> list[int | None]:
+    out = []
+    for pl in range(1, k + 1):
+        x = [p["nr"] for p in r["p"] if p.get("pl") == pl]
+        out.append(x[0] if len(x) == 1 else None)
+    return out
+
+
+def _seiten(c: str) -> list[set[int]]:
+    out = []
+    for teil in c.split("/"):
+        out.append({int(x) for x in re.findall(r"\d+", teil)})
+    return out
+
+
+def jetzt_in(zone: str) -> dt.datetime:
+    import zoneinfo
+    return dt.datetime.now(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
+
+
+def utc_jetzt() -> str:
+    return dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+
+
+# ------------------------------------------------------------------ Tipps
+def wahrscheinlichkeiten(m: Modell, r: dict) -> list[tuple[int, float]]:
+    res = m.bewerte(r, alpha=100)
+    out = [(x["p"]["nr"], x["pSieg"]) for x in res if x["p"].get("nr") is not None]
+    return sorted(out, key=lambda t: -t[1])
+
+
+def ikili_tipp(probs: list[tuple[int, float]]):
+    if len(probs) < 2:
+        return None
+    top = probs[:6]
+    p = [x[1] for x in top]
+    best = max(itertools.combinations(range(len(top)), 2), key=lambda ij: p_paar_sirasiz(p, *ij))
+    return sorted([top[best[0]][0], top[best[1]][0]]), p_paar_sirasiz(p, *best)
+
+
+def zweier_tipp(probs):
+    if len(probs) < 2:
+        return None
+    top = probs[:6]; p = [x[1] for x in top]
+    best = max(itertools.permutations(range(len(top)), 2), key=lambda ij: p_paar_sirali(p, *ij))
+    return [top[i][0] for i in best], p_paar_sirali(p, *best)
+
+
+def dreier_tipp(probs):
+    if len(probs) < 3:
+        return None
+    top = probs[:6]; p = [x[1] for x in top]
+    best = max(itertools.permutations(range(len(top)), 3), key=lambda t: p_dreier_sirali(p, *t))
+    return [top[i][0] for i in best], p_dreier_sirali(p, *best)
+
+
+def altili_kupon(beine: list[list[tuple[int, float]]], b: float, budget: float):
+    """Gierig: mit dem Favoriten je Ayak anfangen, dann immer das Pferd dazunehmen, das die Trefferchance je
+    zusätzlichem Einsatz am stärksten erhöht, solange der Einsatz unter dem Budget bleibt. Klare Favoriten
+    bleiben dadurch Banko, offene Ayaks bekommen mehr Pferde."""
+    n = [1] * len(beine)
+    s = [bein[0][1] for bein in beine]
+    while True:
+        kolon = math.prod(n)
+        best, best_wert = None, 0.0
+        for i, bein in enumerate(beine):
+            if n[i] >= len(bein):
+                continue
+            neu_kosten = b * kolon / n[i] * (n[i] + 1)
+            if neu_kosten >= budget - 1e-9:
+                continue
+            p_neu = bein[n[i]][1]
+            wert = math.log((s[i] + p_neu) / max(s[i], 1e-12)) / math.log((n[i] + 1) / n[i])
+            if wert > best_wert:
+                best, best_wert = i, wert
+        if best is None:
+            break
+        s[best] += beine[best][n[best]][1]
+        n[best] += 1
+    kolon = math.prod(n)
+    einsatz = round(b * kolon, 2)
+    if einsatz < MIN_KUPON:  # sehr klare Tage: mehrfach spielen (Misli), bis 20 TL erreicht sind
+        misli = math.ceil(MIN_KUPON / einsatz)
+    else:
+        misli = 1
+    return {"sel": [[x[0] for x in bein[:k]] for bein, k in zip(beine, n)], "kolon": kolon, "misli": misli,
+            "birim": b, "e": round(einsatz * misli, 2), "ph": round(math.prod(s), 6)}
+
+
+def altili_beine(tag: list[dict]) -> list[dict] | None:
+    """Die 6 Koşular der 1. Altılı (bei nur einer Altılı: die einzige). Regel aus dem Jahresarchiv
+    (1.305 Altılı geprüft): ab 8 Koşular ist die 1. Altılı Koşu 1–6, sonst sind es die letzten 6."""
+    l = sorted(tag, key=lambda r: r.get("nr") or 0)
+    nrs = [r.get("nr") for r in l]
+    if len(l) < 6 or nrs != list(range(1, len(l) + 1)):
+        return None
+    return l[:6] if len(l) >= 8 else l[-6:]
+
+
+# ------------------------------------------------------------------ Auswertung
+def ikili_auswerten(w: dict, r: dict | None) -> None:
+    if not r or not r.get("erg"):
+        w["st"] = "offen"; return
+    a, b = w["tip"]
+    zeilen = [x for x in (r.get("bs") or []) if x[0] == "İKİLİ"]
+    w["einl"] = einlauf(r, 2)
+    if not zeilen:
+        w["st"] = "ungueltig"; w["aus"] = None; return  # İkili wurde in diesem Rennen nicht angeboten
+    aus, quote = 0.0, None
+    for z in zeilen:
+        s = _seiten(z[1])
+        if len(s) == 2 and ((a in s[0] and b in s[1]) or (a in s[1] and b in s[0])):
+            aus += z[2] * w["e"]; quote = z[2]
+    w["q"] = quote if quote is not None else zeilen[0][2]
+    w["aus"] = round(aus, 2)
+    w["st"] = "gewonnen" if aus > 0 else "verloren"
+
+
+def altili_auswerten(w: dict, rennen: dict) -> None:
+    legs = [rennen.get(rid) for rid in w["legs"]]
+    if any(r is None or not r.get("erg") for r in legs):
+        w["st"] = "offen"; return
+    letzte = legs[-1]
+    zeilen = [z for z in (letzte.get("bs") or []) if "6'LI" in z[0] and not z[0].startswith("2.")]
+    # Treffer je Ayak nach dem echten Einlauf (Sieger); die offizielle Kombination zählt zusätzlich
+    # (dort stehen auch Nichtstarter, die durch den Favoriten ersetzt wurden, und Eküri-Pferde)
+    beine = 0
+    for sel, r, i in zip(w["sel"], legs, range(6)):
+        ok = set(sel) & set(sieger_nrs(r))
+        if not ok and zeilen:
+            ok = set(sel) & _seiten(zeilen[0][1])[i]
+        beine += 1 if ok else 0
+    w["beine"] = beine
+    if not zeilen:
+        w["st"] = "ungueltig"; w["aus"] = None; return
+    aus, quote, bilen = 0.0, None, None
+    for z in zeilen:
+        s = _seiten(z[1])
+        if len(s) != 6:
+            continue
+        kolonlar = math.prod(len(set(sel) & s[i]) for i, sel in enumerate(w["sel"]))
+        if kolonlar:
+            aus += z[2] * kolonlar * w.get("misli", 1)
+            quote = z[2]; bilen = z[4] if len(z) > 4 else None
+    w["q"] = quote if quote is not None else zeilen[0][2]
+    w["bilen"] = bilen if bilen is not None else (zeilen[0][4] if len(zeilen[0]) > 4 else None)
+    w["aus"] = round(aus, 2)
+    w["st"] = "gewonnen" if aus > 0 else "verloren"
+
+
+def de_auswerten(w: dict, r: dict | None) -> None:
+    if not r or not r.get("erg"):
+        w["st"] = "offen"; return
+    k = 2 if w["t"] == "zweier" else 3
+    e = einlauf(r, k)
+    w["einl"] = e
+    treffer = e == w["tip"]
+    q = (r.get("quoten") or {}).get(w["t"])
+    w["q"] = q
+    if q is None:
+        w["aus"] = None
+        w["st"] = "treffer_ohne_quote" if treffer else "verloren"
+        return
+    w["aus"] = round(q * w["e"], 2) if treffer else 0.0
+    w["st"] = "gewonnen" if treffer else "verloren"
+
+
+# ------------------------------------------------------------------ Merkmale für "Selbst verbessern"
+def merkmale(r: dict) -> dict:
+    n = len(feld(r))
+    return {"n": n, "boden": r.get("boden") or "?", "dist": r.get("dist"), "kat": kategorie(r.get("kat"))}
+
+
+def kategorie(k: str | None) -> str:
+    """'ŞARTLI 5/DHÖW, 3 Yaşlı Araplar' -> 'Şartlı'; 'KV-8 (EFES KOŞUSU)' -> 'KV'; 'G 3 (…)' -> 'Grup'."""
+    k = re.sub(r"\([^)]*\)?", " ", (k or "").split(",")[0].split("/")[0])
+    k = re.sub(r"[\d\-]+", " ", k)
+    k = re.sub(r"\s+", " ", k).strip()
+    t = k.replace("İ", "I").replace("Ş", "S").upper()
+    if not t:
+        return "?"
+    for muster, name in (("MAIDEN", "Maiden"), ("SARTLI", "Şartlı"), ("SATIS", "Satış"), ("KV HANDIKAP", "KV Handikap"),
+                         ("HANDIKAP", "Handikap"), ("KV", "KV"), ("AUSGLEICH", "Ausgleich"), ("ALTERSGEWICHT", "Altersgewicht"),
+                         ("LISTEN", "Listenrennen")):
+        if t.startswith(muster):
+            return name
+    if re.match(r"^(G|GR|GRUP|GRUPPE)\b", t):
+        return "Grup / Gruppe"
+    return k[:20]
+
+
+# ------------------------------------------------------------------ Tipps eines Renntags (eine Stadt)
+def tipps_tr(m: Modell, tag: list[dict]) -> list[dict]:
+    wetten = []
+    probs = {r["id"]: wahrscheinlichkeiten(m, r) for r in tag}
+    beine = altili_beine(tag)
+    if beine and all(len(probs[r["id"]]) >= 1 for r in beine):
+        b = beine[0]["b"]
+        for budget in ALTILI_BUDGETS:
+            k = altili_kupon([probs[r["id"]] for r in beine], birim(b), budget)
+            wetten.append({"t": "altili", "l": "tr", "d": beine[0]["d"], "b": b, "budget": budget,
+                           "legs": [r["id"] for r in beine], "nrs": [r["nr"] for r in beine], **k})
+    for r in sorted(tag, key=lambda r: r.get("nr") or 0):
+        t = ikili_tipp(probs[r["id"]])
+        if not t:
+            continue
+        wetten.append({"t": "ikili", "l": "tr", "d": r["d"], "b": r["b"], "rid": r["id"], "nr": r.get("nr"), "z": r.get("z"),
+                       "tip": t[0], "p": round(t[1], 4), "e": IKILI_EINSATZ, **merkmale(r)})
+    return wetten
+
+
+def tipps_de(m: Modell, tag: list[dict]) -> list[dict]:
+    wetten = []
+    for r in sorted(tag, key=lambda r: r.get("nr") or 0):
+        probs = wahrscheinlichkeiten(m, r)
+        for art, f in (("zweier", zweier_tipp), ("dreier", dreier_tipp)):
+            t = f(probs)
+            if t:
+                wetten.append({"t": art, "l": "de", "d": r["d"], "b": r["b"], "rid": r["id"], "nr": r.get("nr"), "z": r.get("z"),
+                               "tip": t[0], "p": round(t[1], 4), "e": DE_EINSATZ, **merkmale(r)})
+    return wetten
+
+
+def auswerten(wetten: list[dict], rennen: dict) -> None:
+    for w in wetten:
+        if w["t"] == "ikili":
+            ikili_auswerten(w, rennen.get(w["rid"]))
+        elif w["t"] == "altili":
+            altili_auswerten(w, rennen)
+        else:
+            de_auswerten(w, rennen.get(w["rid"]))
+
+
+# ------------------------------------------------------------------ Deutschland ins Modell-Format (wie app.js deMischen)
+def _pkey(n) -> str:
+    n = re.sub(r"^Am\.\s*", "", str(n or ""), flags=re.I)
+    n = re.sub(r"\s+(Jr\.?|AP|APR)$", "", n, flags=re.I).strip()
+    n = n.replace("i", "İ").replace("ı", "I").upper()
+    if not n:
+        return ""
+    t = [x for x in re.split(r"[.\s]+", n) if x]
+    return n[0] + "." + t[-1]
+
+
+def _slug_de(s) -> str:
+    s = str(s or "").lower()
+    s = re.sub(r"\s*\([a-z]{2,3}\)\s*$", "", s)
+    s = s.replace("ä", "ae").replace("ö", "oe").replace("ü", "ue").replace("ß", "ss")
+    return re.sub(r"[^a-z0-9]+", "-", s).strip("-")
+
+
+def de_umwandeln(E: dict) -> list[dict]:
+    out = []
+    for r in E.get("rennen", []):
+        pf = []
+        for p in r.get("p", []):
+            o = {"id": "de-" + _slug_de(p.get("n")), "n": p.get("n"), "nr": p.get("nr"), "box": p.get("box"), "kg": p.get("kg"),
+                 "j": _pkey(p.get("j")), "t": _pkey(p.get("t")), "hp": p.get("gag"), "gy": p.get("q"), "pl": p.get("pl")}
+            if p.get("st") and not p.get("pl"):
+                o["st"] = "nichtstarter"
+            pf.append({k: v for k, v in o.items() if v not in (None, "")})
+        out.append({"id": r["id"], "land": "de", "d": r.get("d"), "b": "de-" + (r.get("b") or _slug_de(r.get("bahn"))),
+                    "bn": r.get("bahn"), "z": r.get("z"), "nr": r.get("nr"), "kat": r.get("kat"), "dist": r.get("dist"),
+                    "boden": r.get("boden"), "erg": 1 if r.get("erg") else 0, "quoten": r.get("quoten"), "p": pf})
+    out.sort(key=lambda r: (r.get("d") or "") + r["b"] + (r.get("z") or ""))
+    return out
+
+
+# ------------------------------------------------------------------ Grundquote nur aus der Vergangenheit
+class Grundquote:
+    """BASIS_SIEG (Ø Siegchance je Starter) nur aus Rennen vor dem Tag – app.js nimmt alle Rennen,
+    für die Rückprüfung wäre das ein (winziger) Blick in die Zukunft."""
+
+    def __init__(self, rennen):
+        pro = defaultdict(lambda: [0, 0])
+        for r in rennen:
+            if r.get("erg"):
+                pro[r["d"]][0] += 1; pro[r["d"]][1] += len(feld(r))
+        self.tage = sorted(pro)
+        self.kum = []
+        s = n = 0
+        for d in self.tage:
+            self.kum.append((s, n)); s += pro[d][0]; n += pro[d][1]
+        self.ende = (s, n)
+
+    def vor(self, d):
+        import bisect
+        i = bisect.bisect_left(self.tage, d)
+        s, n = self.kum[i] if i < len(self.kum) else self.ende
+        return s / n if n else 0.1
+
+
+def gruppen(rennen: list[dict]):
+    g = defaultdict(list)
+    for r in rennen:
+        g[(r["d"], r["b"])].append(r)
+    return g
+
+
+# ------------------------------------------------------------------ Rückwirkend
+def rueckwirkend(tr: list[dict], de: list[dict], cfg: dict | None = None, bis: str = LIVE_START) -> list[dict]:
+    wetten = []
+    for land, rennen, f in (("tr", tr, tipps_tr), ("de", de, tipps_de)):
+        m = Modell(rennen, cfg)
+        gq = Grundquote(rennen)
+        idx = {r["id"]: r for r in rennen}
+        for (d, b), tag in sorted(gruppen(rennen).items()):
+            if d >= bis or not all(r.get("erg") for r in tag):
+                continue
+            m.basis_sieg = gq.vor(d)
+            neu = f(m, tag)
+            auswerten(neu, idx)
+            wetten += neu
+    return wetten
+
+
+def verbessern(tr: list[dict], grenze: str = "2026-09-01") -> dict:
+    """Welche Einstellungen wären rückblickend besser gewesen? Gemessen an der Log-Loss des Siegers
+    (kleiner = besser) – getrennt: Training (vor grenze) und Test (ab grenze). Nur was im Training UND im Test
+    besser ist, ist ein Hinweis; alles andere ist wahrscheinlich Zufall (Überanpassung)."""
+    m = Modell(tr)
+    gq = Grundquote(tr)
+    rennen = [r for r in tr if r.get("erg") and r["d"] < LIVE_START and sieger_nrs(r) and len(feld(r)) >= 2]
+    varianten = [("Standard", {})]
+    for t in (4, 8, 10):
+        varianten.append((f"Streuung (tau) {t}", {"tau": t}))
+    for k, name in (("wForm", "Form"), ("wBox", "Startbox"), ("wSpeed", "Speed"), ("wBoden", "Boden & Distanz"),
+                    ("wPers", "Jockey & Trainer"), ("wGew", "Gewicht & HP")):
+        varianten.append((f"{name} ×2", {k: STANDARD[k] * 2}))
+        varianten.append((f"{name} = 0", {k: 0}))
+    out = []
+    for name, aend in varianten:
+        m.cfg = dict(STANDARD, **aend)
+        werte = {"train": [0.0, 0, 0], "test": [0.0, 0, 0]}
+        for r in rennen:
+            m.basis_sieg = gq.vor(r["d"])
+            res = m.bewerte(r, alpha=100)
+            s = set(sieger_nrs(r))
+            ps = [x["pSieg"] for x in res if x["p"].get("nr") in s]
+            if not ps:
+                continue
+            top = max(res, key=lambda x: x["pSieg"])
+            w = werte["train" if r["d"] < grenze else "test"]
+            w[0] += -math.log(max(max(ps), 1e-4)); w[1] += 1; w[2] += 1 if top["p"].get("nr") in s else 0
+        out.append({"name": name, "aend": aend,
+                    "train_ll": round(werte["train"][0] / max(1, werte["train"][1]), 4), "train_n": werte["train"][1],
+                    "train_top": round(werte["train"][2] / max(1, werte["train"][1]), 4),
+                    "test_ll": round(werte["test"][0] / max(1, werte["test"][1]), 4), "test_n": werte["test"][1],
+                    "test_top": round(werte["test"][2] / max(1, werte["test"][1]), 4)})
+    m.cfg = dict(STANDARD)
+    # Markt zum Vergleich (Schlussquote, live NICHT erreichbar): wie gut wäre der Favorit?
+    fav = {"train": [0.0, 0, 0], "test": [0.0, 0, 0]}
+    for r in rennen:
+        f = [p for p in feld(r) if p.get("gy")]
+        if len(f) < 2:
+            continue
+        inv = {p["nr"]: 1 / p["gy"] for p in f}
+        si = sum(inv.values())
+        s = set(sieger_nrs(r))
+        ps = [inv[n] / si for n in s if n in inv]
+        if not ps:
+            continue
+        w = fav["train" if r["d"] < grenze else "test"]
+        w[0] += -math.log(max(max(ps), 1e-4)); w[1] += 1
+        w[2] += 1 if min(f, key=lambda p: p["gy"])["nr"] in s else 0
+    return {"grenze": grenze, "varianten": out,
+            "markt": {k: {"ll": round(v[0] / max(1, v[1]), 4), "top": round(v[2] / max(1, v[1]), 4), "n": v[1]} for k, v in fav.items()}}
+
+
+# ------------------------------------------------------------------ Live
+def start_dt(r: dict, land: str) -> dt.datetime | None:
+    if not r.get("d") or not r.get("z") or not re.fullmatch(r"\d{1,2}:\d\d", r["z"]):
+        return None
+    hh, mm = map(int, r["z"].split(":"))
+    return dt.datetime.combine(dt.date.fromisoformat(r["d"]), dt.time(hh, mm))
+
+
+def tipp_hash(wetten: list[dict]) -> str:
+    kern = [{k: w[k] for k in ("t", "d", "b", "rid", "legs", "budget", "tip", "sel", "e", "misli") if k in w} for w in wetten]
+    return hashlib.sha256(json.dumps(kern, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def live(alt: dict, tr: list[dict], de: list[dict], jetzt: dict[str, dt.datetime] | None = None) -> tuple[dict, list[str]]:
+    """Neue Renntage festschreiben (einmal, nie ändern) und alle gespeicherten Tipps neu auswerten.
+    Gibt (neuer Stand, neue Siegel-Zeilen) zurück."""
+    jetzt = jetzt or {l: jetzt_in(z) for l, z in ZONE.items()}
+    tage = alt.get("tage", {})
+    siegel = []
+    for land, rennen, f in (("tr", tr, tipps_tr), ("de", de, tipps_de)):
+        m = Modell(rennen)
+        heute = jetzt[land].date()
+        for (d, b), tag in sorted(gruppen(rennen).items()):
+            key = f"{land}|{d}|{b}"
+            if key in tage or d < LIVE_START:
+                continue
+            tag_d = dt.date.fromisoformat(d)
+            if not (heute <= tag_d <= heute + dt.timedelta(days=1)):
+                continue  # erst am Vortag oder am Renntag festschreiben (dann stehen Startboxen und Nichtstarter fest)
+            starts = [s for s in (start_dt(r, land) for r in tag) if s]
+            if not starts or any(r.get("erg") for r in tag):
+                continue
+            erstes = min(starts)
+            if jetzt[land] > erstes - dt.timedelta(minutes=VORLAUF_MIN):
+                continue  # zu spät: das erste Rennen beginnt gleich -> diesen Tag nicht mehr nachträglich tippen
+            neu = f(m, tag)
+            if not neu:
+                continue
+            fest = utc_jetzt()
+            h = tipp_hash(neu)
+            tage[key] = {"fest": fest, "erstes": erstes.strftime("%Y-%m-%d %H:%M"), "zone": ZONE[land], "hash": h, "wetten": neu}
+            siegel.append(f"{d};{land};{b};{fest};{erstes.strftime('%H:%M')} {ZONE[land]};{len(neu)};{h}")
+    idx = {r["id"]: r for r in tr + de}
+    for v in tage.values():
+        auswerten(v["wetten"], idx)
+    return {"version": VERSION, "stand": utc_jetzt(), "start": LIVE_START, "tage": tage}, siegel
+
+
+# ------------------------------------------------------------------ Ablauf
+def code_lesen() -> str:
+    c = os.environ.get("SEITEN_CODE", "")
+    if not c:
+        f = ROOT / "zugangscode.txt"
+        if f.exists():
+            c = f.read_text(encoding="utf-8-sig").strip()
+    return c
+
+
+def regeln() -> dict:
+    return {"birim": BIRIM_STANDARD, "birim_1tl": sorted(BIRIM), "altili_budgets": list(ALTILI_BUDGETS), "min_kupon": MIN_KUPON,
+            "ikili_einsatz": IKILI_EINSATZ, "de_einsatz": DE_EINSATZ, "vorlauf_min": VORLAUF_MIN, "live_start": LIVE_START}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("was", choices=["rueck", "live"])
+    ap.add_argument("--bin", action="store_true", help="Daten aus den verschlüsselten Dateien lesen (GitHub Actions)")
+    ap.add_argument("--ohne-verbessern", action="store_true")
+    a = ap.parse_args()
+    code = code_lesen()
+    tr, info = tr_daten.lade_tr(code, bevorzuge_bin=a.bin)
+    de = de_umwandeln(tr_daten.lade_de(code, bevorzuge_bin=a.bin))
+    print(f"Türkei: {len(tr)} Rennen ({info}), Deutschland: {len(de)} Rennen")
+    if a.was == "rueck":
+        w = rueckwirkend(tr, de)
+        daten = {"version": VERSION, "stand": utc_jetzt(), "art": "rueckwirkend", "bis": LIVE_START, "regeln": regeln(), "wetten": w}
+        if not a.ohne_verbessern:
+            daten["verbessern"] = verbessern(tr)
+        txt = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
+        RUECK_JSON.parent.mkdir(parents=True, exist_ok=True)
+        RUECK_JSON.write_text(txt, encoding="utf-8")
+        if code:
+            RUECK_BIN.write_bytes(verschluesseln(txt, code))
+        zusammenfassung(w)
+        print("Geschrieben:", RUECK_JSON.name, RUECK_BIN.name if code else "(ohne Code: keine .bin)")
+        return 0
+    alt = {}
+    if code and LIVE_BIN.exists():
+        alt = json.loads(entschluesseln(LIVE_BIN.read_bytes(), code))
+    elif LIVE_JSON.exists():
+        alt = json.loads(LIVE_JSON.read_text(encoding="utf-8"))
+    daten, siegel = live(alt, tr, de)
+    daten["regeln"] = regeln()
+    txt = json.dumps(daten, ensure_ascii=False, separators=(",", ":"))
+    if code:
+        LIVE_BIN.parent.mkdir(parents=True, exist_ok=True)
+        LIVE_BIN.write_bytes(verschluesseln(txt, code))
+    else:
+        LIVE_JSON.write_text(txt, encoding="utf-8")
+    if siegel:
+        SIEGEL.parent.mkdir(parents=True, exist_ok=True)
+        neu_datei = not SIEGEL.exists()
+        with SIEGEL.open("a", encoding="utf-8") as f:
+            if neu_datei:
+                f.write("renntag;land;bahn;festgeschrieben_utc;erstes_rennen;wetten;sha256_der_tipps\n")
+            for z in siegel:
+                f.write(z + "\n")
+    print(f"Live: {len(daten['tage'])} Renntage gespeichert, {len(siegel)} neu festgeschrieben")
+    for z in siegel:
+        print("  ", z.split(";")[:3])
+    zusammenfassung([w for v in daten["tage"].values() for w in v["wetten"]])
+    return 0
+
+
+def zusammenfassung(wetten: list[dict]) -> None:
+    g = defaultdict(lambda: [0, 0.0, 0.0, 0, 0])
+    for w in wetten:
+        k = w["t"] + (f" <{w['budget']}" if w["t"] == "altili" else "")
+        x = g[k]
+        x[3] += 1
+        if w.get("st") in ("gewonnen", "verloren") and w.get("aus") is not None:
+            x[0] += 1; x[1] += w["e"]; x[2] += w["aus"]; x[4] += 1 if w["st"] == "gewonnen" else 0
+    for k, (n, e, a_, alle, t) in sorted(g.items()):
+        roi = (a_ - e) / e * 100 if e else 0
+        print(f"  {k:12s} Wetten {alle:5d}  gewertet {n:5d}  Treffer {t:4d}  Einsatz {e:12.2f}  Auszahlung {a_:12.2f}  ROI {roi:7.1f} %")
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main())
