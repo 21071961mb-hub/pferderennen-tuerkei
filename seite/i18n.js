@@ -44,6 +44,10 @@
     ["Deutschland", "Almanya", "Germany"],
     ["Zeitraum", "Zaman", "Period"],
     ["Heute", "Bugün", "Today"],
+    ["← Übersicht", "← Genel bakış", "← Overview"],
+    ["alle anzeigen", "hepsini göster", "show all"],
+    ["✓ alle gelaufen", "✓ hepsi koşuldu", "✓ all finished"],
+    ["Tippe auf eine Karte, um nur diesen Renntag zu öffnen.", "Sadece o yarış gününü açmak için bir karta dokun.", "Tap a card to open only that race day."],
     ["Morgen", "Yarın", "Tomorrow"],
     ["Alle kommenden", "Tüm gelecek yarışlar", "All upcoming"],
     ["Ergebnisse letzte 7 Tage", "Son 7 günün sonuçları", "Results of the last 7 days"],
@@ -197,6 +201,14 @@
     ["Sieg % Sieger", "Kazananın şansı %", "Winner's win %"]
   ];
   var REGELN = [
+    [/^(\S+ \d\d\.\d\d\.\d{4}) · Heute$/, "$1 · Bugün", "$1 · Today"],
+    [/^(\S+ \d\d\.\d\d\.\d{4}) · Morgen$/, "$1 · Yarın", "$1 · Tomorrow"],
+    [/^(\d+) Rennen( · .*)?$/, "$1 koşu$2", "$1 races$2"],
+    [/^(\d+)\/(\d+) gelaufen$/, "$1/$2 koşuldu", "$1/$2 finished"],
+    [/^(\d+)\. Koşu in (\d+) h (\d+) min$/, "$1. koşu $2 sa $3 dk sonra", "Race $1 in $2 h $3 min"],
+    [/^(\d+)\. Koşu in (\d+) min$/, "$1. koşu $2 dk sonra", "Race $1 in $2 min"],
+    [/^Rennen (\d+) in (\d+) h (\d+) min$/, "$1. koşu $2 sa $3 dk sonra", "Race $1 in $2 h $3 min"],
+    [/^Rennen (\d+) in (\d+) min$/, "$1. koşu $2 dk sonra", "Race $1 in $2 min"],
     [/^(.+) \((\d+) Rennen\)$/, "$1 ($2 koşu)", "$1 ($2 races)"],
     [/^(.+) – noch keine Daten$/, "$1 – henüz veri yok", "$1 – no data yet"],
     [/^Deutschland: Stand (.+) \(deutscher-galopp\.de, automatisch alle 3 Stunden\)$/, "Almanya: güncelleme $1 (deutscher-galopp.de, her 3 saatte bir otomatik)", "Germany: updated $1 (deutscher-galopp.de, automatically every 3 hours)"],

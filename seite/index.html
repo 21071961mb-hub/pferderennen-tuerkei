@@ -44,6 +44,15 @@
   .race .rh{background:#f0f2f6;padding:8px 12px;display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline}
   .race .rh b{font-size:15px}
   .race .tip{padding:6px 12px;font-size:13px;border-bottom:1px solid var(--line);background:#fbfcfe}
+  .akKacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:16px}
+  .akKachel{display:block;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;color:inherit;text-decoration:none}
+  .akKachel:hover{border-color:#14213d;box-shadow:0 2px 6px rgba(0,0,0,.08)}
+  .akOrt{font-size:17px;font-weight:700;margin-bottom:4px} .akZeile{font-size:13px;color:var(--muted);margin-top:3px}
+  .akKopf b{font-size:16px;margin-left:6px}
+  .akKnoepfe{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .akK{background:#eef1f6;color:#14213d;padding:5px 10px;min-width:54px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+  .akK small{font-size:11px;font-weight:400} .akK.fertig{background:#e4f3e8;color:#1d7a3b} .akK.naechst{box-shadow:inset 0 0 0 2px #f08a24}
+  .akK.on{background:#14213d;color:#fff}
   .pill{display:inline-block;border-radius:10px;padding:1px 8px;font-size:12px;font-weight:600}
   .pA{background:#dff3e5;color:#1d7a3b} .pB{background:#fff0dc;color:#a3560a} .pX{background:#eceff4;color:#677084} .pKO{background:#fde2e2;color:#b02a2a}
   .win td{background:#eefaf1} .tip b.nr{display:inline-block;min-width:22px;text-align:center;border-radius:5px;background:var(--head);color:#fff;margin:0 2px;padding:0 4px}
@@ -108,7 +117,7 @@
   </section>
 
   <section id="t-aktuell" class="sec-hidden">
-    <div class="card">
+    <div class="card" id="aFilter">
       <div class="row">
         <label class="f">Zeitraum<select id="aZeit"><option value="heute">Heute</option><option value="morgen">Morgen</option><option value="kommend">Alle kommenden</option><option value="zuletzt">Ergebnisse letzte 7 Tage</option></select></label>
         <label class="f">Stadt<select id="aStadt"></select></label>

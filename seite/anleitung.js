@@ -10,7 +10,8 @@ de: `
 <li>Den Code bekommst du von Boylu. Bitte nicht öffentlich weitergeben.</li></ul>
 
 <h3>2. Aktuelle Rennen (Türkei und Deutschland)</h3>
-<ul><li>Zeigt alle Rennen von heute, morgen oder allen kommenden Tagen auf einen Blick, nach Stadt sortiert. Oben wählst du Land, Zeitraum und Stadt (z. B. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
+<ul><li>Zuerst siehst du eine <b>Übersicht mit Karten</b>: je Land, Stadt und Tag eine Karte (Anzahl Rennen, erste bis letzte Startzeit, „1. Koşu in 25 min“). Land und Stadt oben im Kopf und der Zeitraum (heute, morgen, alle kommenden, Ergebnisse) filtern die Karten.</li>
+<li>Ein Tipp auf eine Karte öffnet <b>nur diesen Renntag</b>. Oben stehen Knöpfe für jedes Rennen (Nummer und Uhrzeit, ✓ = gelaufen, orange Rand = nächstes Rennen); angezeigt wird immer ein Rennen, „alle anzeigen“ zeigt alle untereinander. „← Übersicht“ führt zurück. Die Adresse (z. B. …#aktuell/istanbul/2026-12-19/3) kannst du speichern oder teilen.</li>
 <li>Für jedes Rennen: Startzeit (heute mit „in 25 min“), Kategorie, Distanz, Boden, die Prognose (wahrscheinlichste Reihenfolge) und eine Tabelle mit Siegchance und Platz 1–3. Nach dem Rennen erscheint der Einlauf.</li>
 <li><b>Türkei:</b> kommt automatisch alle 3 Stunden von yenibeygir.com (Programm von heute und den nächsten 2 Tagen, Ergebnisse der letzten Tage). Eingelesene TJK-Dateien (Punkt 9) ergänzen das, z. B. mit AGF und Bestzeit. „Details &amp; alle Plätze“ öffnet das Rennen unter „Renntage &amp; Prognose“ mit der vollen Gagnant-Matrix.</li>
 <li><b>Deutschland:</b> kommt automatisch alle 3 Stunden von deutscher-galopp.de (Starterlisten der nächsten 10 Tage und Ergebnisse). Die Einschätzung ist einfacher als in der Türkei: GAG minus Gewicht, Form aus den gesammelten Ergebnissen, Jockey- und Trainerquote, dazu die Quote, wenn es eine gibt. Sie wird mit jeder Woche gesammelter Ergebnisse besser.</li>
@@ -73,7 +74,8 @@ tr: `
 <li>Kodu Boylu'dan alırsın. Lütfen herkese açık paylaşma.</li></ul>
 
 <h3>2. Güncel yarışlar (Türkiye ve Almanya)</h3>
-<ul><li>Bugünün, yarının veya tüm gelecek günlerin yarışlarını şehir şehir tek bakışta gösterir. Üstte ülke, zaman ve şehir seçilir (ör. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Köln …).</li>
+<ul><li>Önce <b>kartlarla bir genel bakış</b> görürsün: her ülke, şehir ve gün için bir kart (koşu sayısı, ilk ve son start saati, „1. koşu 25 dk sonra“). Üstteki ülke ve şehir seçimi ile zaman aralığı (bugün, yarın, tüm gelecek günler, sonuçlar) kartları süzer.</li>
+<li>Bir karta dokununca <b>sadece o yarış günü</b> açılır. Üstte her koşu için bir düğme vardır (numara ve saat, ✓ = koşuldu, turuncu çerçeve = sıradaki koşu); her zaman bir koşu gösterilir, „hepsini göster“ hepsini alt alta gösterir. „← Genel bakış“ geri götürür. Adresi (ör. …#aktuell/istanbul/2026-12-19/3) kaydedebilir veya paylaşabilirsin.</li>
 <li>Her koşu için: start saati (bugün için „25 dk sonra“), kategori, mesafe, pist, tahmin (en olası sıralama) ve kazanma şansı ile 1–3. sıra olasılıklarını gösteren tablo. Koşudan sonra varış sırası görünür.</li>
 <li><b>Türkiye:</b> Her 3 saatte bir otomatik olarak yenibeygir.com'dan gelir (bugünün ve sonraki 2 günün programı, son günlerin sonuçları). Yüklenen TJK dosyaları (madde 9) bunu AGF ve en iyi derece gibi bilgilerle tamamlar. „Detaylar ve tüm sıralar“ koşuyu „Yarış günleri ve tahmin“ sekmesinde tam Gagnant matrisiyle açar.</li>
 <li><b>Almanya:</b> Her 3 saatte bir otomatik olarak deutscher-galopp.de'den gelir (önümüzdeki 10 günün koşucu listeleri ve sonuçlar). Değerlendirme Türkiye'dekinden daha basittir: GAG eksi kilo, toplanan sonuçlardan form, jokey ve antrenör galibiyet oranı, varsa oran. Toplanan her haftalık sonuçla daha iyi olur.</li>
@@ -136,7 +138,8 @@ en: `
 <li>You get the code from Boylu. Please do not share it publicly.</li></ul>
 
 <h3>2. Current races (Turkey and Germany)</h3>
-<ul><li>Shows all races of today, tomorrow or all upcoming days at a glance, by city. At the top you choose country, period and city (e.g. İzmir, İstanbul, Ankara, Şanlıurfa, Antalya, Dortmund, Cologne …).</li>
+<ul><li>First you see an <b>overview with cards</b>: one card per country, city and day (number of races, first to last start time, “Race 1 in 25 min”). Country and city at the top and the period (today, tomorrow, all upcoming, results) filter the cards.</li>
+<li>Tapping a card opens <b>only that race day</b>. At the top there is a button for each race (number and time, ✓ = finished, orange border = next race); one race is shown at a time, “show all” lists them all. “← Overview” goes back. You can save or share the address (e.g. …#aktuell/istanbul/2026-12-19/3).</li>
 <li>For each race: start time (today with “in 25 min”), category, distance, surface, the forecast (most likely order) and a table with win chance and places 1–3. After the race the result appears.</li>
 <li><b>Turkey:</b> comes automatically every 3 hours from yenibeygir.com (programme for today and the next 2 days, results of the last days). TJK files you load (point 9) add details such as AGF and best time. “Details &amp; all places” opens the race under “Race days &amp; forecast” with the full Gagnant matrix.</li>
 <li><b>Germany:</b> comes automatically every 3 hours from deutscher-galopp.de (fields for the next 10 days and results). The rating is simpler than in Turkey: GAG minus weight, form from the collected results, jockey and trainer win rates, plus the odds when available. It gets better with every week of collected results.</li>
