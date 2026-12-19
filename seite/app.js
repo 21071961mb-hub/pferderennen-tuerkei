@@ -399,19 +399,64 @@
     if (mitAlle) l.unshift(["", "Alle Städte"]);
     opt(sel, l, wert);
   }
+  // Stadt-Auswahl ohne „Alle Städte“, nach Land gruppiert (Land → Stadt), damit nie zwei Städte gemischt erscheinen
+  var LAND_NAME = ({ tr: { tr: "🇹🇷 Türkiye", de: "🇩🇪 Almanya" }, en: { tr: "🇹🇷 Turkey", de: "🇩🇪 Germany" } })[window.SPRACHE] || { tr: "🇹🇷 Türkei", de: "🇩🇪 Deutschland" };
+  function stadtOptionenNachLand(sel, wert) {
+    var cnt = {}; R.forEach(function (r) { cnt[r.b] = (cnt[r.b] || 0) + 1; });
+    var html = "";
+    ["tr", "de"].forEach(function (ld) {
+      var bs = BAHNEN.filter(function (b) { return BAHN_LAND[b[0]] === ld && cnt[b[0]]; });
+      if (!bs.length) return;
+      html += '<optgroup label="' + esc(LAND_NAME[ld]) + '">' + bs.map(function (b) {
+        return '<option value="' + esc(b[0]) + '">' + (FLAGGE[ld] || "") + " " + esc(b[1]) + " (" + cnt[b[0]] + " Rennen)</option>";
+      }).join("") + "</optgroup>";
+    });
+    sel.innerHTML = html;
+    if (wert && Array.prototype.some.call(sel.options, function (o) { return o.value === wert; })) sel.value = wert;
+  }
+  // Kopf „Flagge Stadt · Wochentag Datum“ – steht über jedem Renntag und in jedem Rennkopf
+  function ortDatum(r) { return (FLAGGE[r.land] || "") + " " + esc(BAHN_NAME[r.b] || r.bn) + " · " + wtag(r.d) + " " + fmtD(r.d); }
+  // Rennknöpfe 1..N eines Renntags (eine Stadt) – gleiche Komponente in „Aktuelle Rennen“ und „Renntage & Prognose“
+  function rennKnoepfe(tag, wahl, alle, naechst) {
+    return '<div class="akKnoepfe">' + tag.map(function (r) {
+      var cls = (r === wahl && !alle ? "on " : "") + (r.erg ? "fertig " : "") + (r === naechst ? "naechst" : "");
+      return '<button class="akK ' + cls + '" data-nr="' + r.nr + '"><b>' + (r.nr || "?") + "</b><small>" + (r.erg ? "✓ " : "") + esc(zeitTR(r)) + "</small></button>";
+    }).join("") + '<button class="akK akAlle' + (alle ? " on" : "") + '" data-nr="alle"><b>≡</b><small>alle anzeigen</small></button></div>';
+  }
+  function naechstesRennen(tag, puffer) { return tag.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > puffer); })[0]; }
+  // Renntage & Prognose: immer genau EINE Stadt an EINEM Tag (Land → Stadt → Tag), Rennen über Knöpfe 1..N
+  var RT = { nr: null, alle: false };
+  function rtTagOptionen(wunsch) {
+    var tage = tageFuer($("rStadt").value), h = heuteISO(), w = wunsch;
+    if (!w || tage.indexOf(w) < 0) w = tage.filter(function (d) { return d >= h; }).pop() || tage[0]; // nächster Renntag, sonst der letzte
+    opt($("rTag"), tage.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), w);
+  }
+  function rtStandardStadt() { // heute (sonst nächster, sonst letzter Renntag): die Stadt, deren nächstes Rennen am frühesten ist
+    var h = heuteISO(), tage = tageFuer(""), d = tage.filter(function (x) { return x >= h; }).pop() || tage[0];
+    if (!d) return { b: "", d: "" };
+    var proB = {}; R.forEach(function (r) { if (r.d === d) (proB[r.b] = proB[r.b] || []).push(r); });
+    var bs = Object.keys(proB).sort(function (a, b) {
+      function k(l) { var o = l.filter(function (r) { return !r.erg; }); return (o.length ? "0" : "1") + ((o.length ? o : l).map(zeitTR).filter(Boolean).sort()[0] || "99:99"); }
+      return k(proB[a]).localeCompare(k(proB[b]));
+    });
+    return { b: bs[0] || "", d: d };
+  }
+  function rtWaehle(b, d, nr, alle) { // von außen (Aktuelle Rennen, Stadt-Knöpfe, Link) einen Renntag öffnen
+    if (b && b !== $("rStadt").value) { stadtOptionenNachLand($("rStadt"), b); }
+    rtTagOptionen(d);
+    RT = { nr: nr || null, alle: !!alle };
+    zeigeRenntag();
+  }
   function renntageInit() {
-    stadtOptionen($("rStadt"), true, "");
-    var neu = R.length ? R[R.length - 1] : null;
-    $("rStadt").onchange = function () { tagOptionen(); zeigeRenntag(); };
-    $("rTag").onchange = zeigeRenntag; $("rPlaetze").onchange = zeigeRenntag;
-    function tagOptionen() {
-      var b = $("rStadt").value, tage = tageFuer(b);
-      opt($("rTag"), tage.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }));
-    }
-    var qs = new URLSearchParams(location.search);
-    if (qs.get("stadt")) opt($("rStadt"), [["", ""]].concat(BAHNEN.map(function (b) { return [b[0], ""]; })), qs.get("stadt")), stadtOptionen($("rStadt"), true, qs.get("stadt"));
-    tagOptionen();
-    if (qs.get("tag")) opt($("rTag"), tageFuer($("rStadt").value).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), qs.get("tag"));
+    var s0 = rtStandardStadt();
+    stadtOptionenNachLand($("rStadt"), s0.b);
+    $("rStadt").onchange = function () { rtTagOptionen($("rTag").value); RT = { nr: null, alle: false }; zeigeRenntag(); };
+    $("rTag").onchange = function () { RT = { nr: null, alle: false }; zeigeRenntag(); };
+    $("rPlaetze").onchange = zeigeRenntag;
+    var qs = new URLSearchParams(location.search), ht = (location.hash || "").slice(1).split("/");
+    if (ht[0] === "renntage" && ht[1]) { stadtOptionenNachLand($("rStadt"), ht[1]); rtTagOptionen(ht[2]); RT = { nr: ht[3] && ht[3] !== "alle" ? +ht[3] : null, alle: ht.indexOf("alle") > 2 }; }
+    else if (qs.get("stadt")) { stadtOptionenNachLand($("rStadt"), qs.get("stadt")); rtTagOptionen(qs.get("tag")); }
+    else rtTagOptionen(s0.d);
     // Regler
     $("regler").innerHTML = REGLER.map(function (g) {
       return '<label>' + g[1] + ' <span><input type="range" min="' + g[2] + '" max="' + g[3] + '" id="c_' + g[0] + '" value="' + CFG[g[0]] + '"> <b id="v_' + g[0] + '">' + CFG[g[0]] + "</b></span></label>";
@@ -422,20 +467,29 @@
     $("reset").onclick = function () { CFG = Object.assign({}, STANDARD); REGLER.forEach(function (g) { $("c_" + g[0]).value = CFG[g[0]]; $("v_" + g[0]).textContent = CFG[g[0]]; }); speichern(); };
     var t; function speichern() { try { localStorage.setItem("pr-modell2", JSON.stringify(CFG)); } catch (e) {} clearTimeout(t); t = setTimeout(allesNeu, 150); }
   }
+  function rtHash() { var b = $("rStadt") && $("rStadt").value, d = $("rTag") && $("rTag").value; return b && d ? "/" + b + "/" + d + (RT.nr ? "/" + RT.nr : "") + (RT.alle ? "/alle" : "") : ""; }
   function zeigeRenntag() {
     var b = $("rStadt").value, d = $("rTag").value, np = +$("rPlaetze").value;
-    var liste = R.filter(function (r) { return r.d === d && (!b || r.b === b); });
-    if (!liste.length) { $("rListe").innerHTML = '<div class="card">Für diese Auswahl gibt es noch keine Rennen. Türkische Rennen kommen automatisch alle 3 Stunden.</div>'; return; }
-    var html = "", letzteBahn = null;
-    liste.forEach(function (r) {
-      if (r.b !== letzteBahn) { html += "<h2>" + (FLAGGE[r.land] || "") + " " + esc(BAHN_NAME[r.b]) + " · " + wtag(r.d) + " " + fmtD(r.d) + "</h2>"; letzteBahn = r.b; }
+    // nie mehrere Städte mischen: ohne Stadt keine Rennen
+    var tag = b ? R.filter(function (r) { return r.d === d && r.b === b; }).sort(function (x, y) { return (x.nr || 0) - (y.nr || 0); }) : [];
+    if (!tag.length) { $("rListe").innerHTML = '<div class="card">Für diese Auswahl gibt es noch keine Rennen. Türkische Rennen kommen automatisch alle 3 Stunden.</div>'; return; }
+    var r0 = tag[0], naechst = d === heuteISO() ? naechstesRennen(tag, -3) : null;
+    var wahl = RT.nr && tag.filter(function (r) { return r.nr === RT.nr; })[0] || naechst || tag[0];
+    // andere Städte am selben Tag: nur als Knöpfe zum Wechseln, nie darunter gemischt
+    var andere = {}; R.forEach(function (r) { if (r.d === d && r.b !== b) andere[r.b] = r; });
+    var aKeys = Object.keys(andere).sort(function (x, y) { return andere[x].land === andere[y].land ? String(BAHN_NAME[x]).localeCompare(String(BAHN_NAME[y]), "tr") : andere[x].land === "tr" ? -1 : 1; });
+    var html = '<div class="card akKopf"><div class="ortKopf">' + ortDatum(r0) + '</div><div class="hint"><span>' + tag.length + ' Rennen</span> · <span>Nur Rennen dieser einen Stadt. Rennen-Nummer antippen.</span></div>' +
+      rennKnoepfe(tag, wahl, RT.alle, naechst) +
+      (aKeys.length ? '<div class="auchHeute"><span>Am selben Tag auch:</span> ' + aKeys.map(function (k) { return '<button class="sec rtOrt" data-b="' + esc(k) + '">' + (FLAGGE[andere[k].land] || "") + " " + esc(BAHN_NAME[k] || andere[k].bn) + "</button>"; }).join("") + "</div>" : "") +
+      "</div>";
+    (RT.alle ? tag : [wahl]).forEach(function (r) {
       var e = bewerte(r);
       var kopfP = []; for (var k = 1; k <= Math.min(np, e.n); k++) kopfP.push(["P" + k]);
       var zeilen = e.res.slice().sort(function (x, y) { return (x.p.pl || 99) - (y.p.pl || 99) || x.rang - y.rang; });
       if (!r.erg) zeilen = e.ord;
       var tipp = e.ord.slice(0, Math.min(5, e.n)).map(function (x) { return '<b class="nr">' + (x.p.nr || "?") + "</b>" + esc(x.p.n); }).join(" · ");
       var sieger = r.p.find(function (p) { return p.pl === 1; });
-      html += '<div class="race"><div class="rh"><b>' + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + zeitHtml(r) : "") + "</b>" + pruefIcon(r) + "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
+      html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + zeitHtml(r) : "") + "</b>" + pruefIcon(r) + "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
         "</span><span>" + e.n + " Starter</span>" + (r.preis ? "<span>1. Preis " + r.preis.toLocaleString("de-DE") + (r.land === "de" ? " €" : " TL") + "</span>" : "") +
         '<span class="muted small">' + (r.yb ? "Quelle: yenibeygir.com" : r.prog ? "mit TJK-Programm" : "nur Ergebnisdaten") + (e.marktArt ? " · Markt: " + e.marktArt : "") + "</span></div>" +
         '<div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (sieger ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return '<b class="nr">' + p.nr + "</b>"; }).join("") : "") + "</div>" +
@@ -454,13 +508,21 @@
     html += '<p class="hint">Matrix = Gagnant-Score 0–100 (A ab 78, B ab 68, K.O. = auf diesem Boden mehrfach chancenlos). Maus auf den Score zeigt die 6 Kategorien und fehlende Daten. P1, P2 … = Wahrscheinlichkeit für genau diesen Platz. Ohne Laufstil- und Sektionaldaten ersetzt die Formkurve die Kategorie „Rennverlauf“.</p>';
     $("rListe").innerHTML = html;
     $("rListe").querySelectorAll("table").forEach(sortierbar);
+    $("rListe").querySelectorAll("button.akK").forEach(function (k) {
+      k.onclick = function () { RT = k.dataset.nr === "alle" ? { nr: null, alle: !RT.alle } : { nr: +k.dataset.nr, alle: false }; zeigeRenntag(); rtHashSetzen(); };
+    });
+    $("rListe").querySelectorAll("button.rtOrt").forEach(function (k) {
+      k.onclick = function () { rtWaehle(k.dataset.b, d, null, false); rtHashSetzen(); window.scrollTo(0, 0); };
+    });
+    rtHashSetzen();
   }
+  function rtHashSetzen() { if (aktiv !== "renntage") return; try { history.replaceState(null, "", "#renntage" + rtHash()); } catch (e) {} }
   function heat(q) { var a = Math.min(1, q * 2.2); return '<span style="display:inline-block;min-width:44px;border-radius:4px;padding:1px 3px;background:rgba(31,111,209,' + a.toFixed(2) + ');color:' + (a > 0.55 ? "#fff" : "#1d2330") + '">' + (100 * q).toFixed(0) + "</span>"; }
 
   // ------------------------------------------------------------------ Tab: Kupon
   function kuponInit() {
-    stadtOptionen($("kStadt"), false, R.length ? R[R.length - 1].b : null);
-    function tage() { opt($("kTag"), tageFuer($("kStadt").value).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; })); starts(); }
+    stadtOptionenNachLand($("kStadt"), ($("rStadt") && $("rStadt").value) || rtStandardStadt().b);
+    function tage() { opt($("kTag"), tageFuer($("kStadt").value).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), $("kTag").value || ($("rTag") && $("rTag").value)); starts(); }
     function starts() {
       var l = R.filter(function (r) { return r.b === $("kStadt").value && r.d === $("kTag").value; });
       opt($("kStart"), l.map(function (r) { return [r.id, (r.nr || "") + ". Koşu " + (r.z || "")]; }), l.length > 6 ? l[l.length - 6].id : null);
@@ -485,7 +547,7 @@
       zeilen.push("<tr>" + td(k + 1) + td((r.nr || "") + ". Koşu " + (r.z || "")) + td(sel.map(function (x) { return "<b>" + x.p.nr + "</b> " + esc(x.p.n) + ' <span class="muted small">' + pct(x.pSieg, 0) + "</span>"; }).join("<br>"), null, "l") +
         td(sel.length) + td(pct(abd, 0)) + td(s ? "<b>" + s.nr + "</b> " + esc(s.n) + (s.gy ? " (" + s.gy.toFixed(2) + ")" : "") : "noch nicht gelaufen", null, "l") + td(ok == null ? "" : ok ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>') + "</tr>");
     });
-    $("kOut").innerHTML = '<div class="tiles"><div class="tile"><div class="v">' + kombis.toLocaleString("de-DE") + '</div><div class="l">Kombinationen</div></div><div class="tile"><div class="v">' +
+    $("kOut").innerHTML = '<h3 class="ortKopf">' + ortDatum(l[0]) + "</h3>" + '<div class="tiles"><div class="tile"><div class="v">' + kombis.toLocaleString("de-DE") + '</div><div class="l">Kombinationen</div></div><div class="tile"><div class="v">' +
       (kombis * preis).toLocaleString("de-DE", { maximumFractionDigits: 2 }) + ' TL</div><div class="l">rechnerischer Einsatz</div></div><div class="tile"><div class="v">' + pct(chance) + '</div><div class="l">geschätzte Trefferchance</div></div>' +
       (gelaufen ? '<div class="tile"><div class="v">' + treffer + "/" + gelaufen + '</div><div class="l">Ayaks richtig (gelaufen)</div></div>' : "") + "</div>" +
       '<div class="tablewrap">' + tabelle([["Ayak"], ["Rennen"], ["Pferde", "l"], ["Anz."], ["Abdeckung"], ["Sieger", "l"], [""]], zeilen) + "</div>" +
@@ -726,7 +788,7 @@
       m.zufall += 1 / e.n; m.ll += -Math.log(Math.max(s.pSieg, 1e-4)); if (s.markt != null) m.llM += -Math.log(Math.max(s.markt, 1e-4));
       if (top.p.gy || top === s) { m.roiN++; if (top === s && s.p.gy) m.roi += s.p.gy; }
       m.ueber += ueber; m.rangS += s.rang;
-      zeilen.push("<tr>" + td(fmtD(r.d), r.d) + td(esc(BAHN_NAME[r.b]), null, "l") + td((r.nr || "") + ". " + r.z) + td(e.n) +
+      zeilen.push("<tr>" + td(fmtD(r.d), r.d) + td((FLAGGE[r.land] || "") + " " + esc(BAHN_NAME[r.b]), null, "l") + td((r.nr || "") + ". " + r.z) + td(e.n) +
         td(e.ord.slice(0, 3).map(function (x) { return x.p.nr; }).join(" – ")) + td(r.p.filter(function (p) { return p.pl && p.pl <= 3; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return p.nr; }).join(" – ")) +
         td(top === s ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>', top === s ? 1 : 0) + td(s.rang, s.rang) + td(pct(s.pSieg, 0), s.pSieg) + td(ueber + "/3", ueber) + "</tr>");
     });
@@ -1020,13 +1082,10 @@
   function renntagAnsicht(tag) {
     $("aFilter").style.display = "none";
     tag = tag.slice().sort(function (a, b) { return (a.nr || 0) - (b.nr || 0); });
-    var r0 = tag[0], naechst = tag.filter(function (r) { return !r.erg && (minBis(r) == null || minBis(r) > -3); })[0];
+    var r0 = tag[0], naechst = naechstesRennen(tag, -3);
     var wahl = AK.nr && tag.filter(function (r) { return r.nr === AK.nr; })[0] || naechst || tag[0];
-    var html = '<div class="card akKopf"><button class="sec" id="akZurueck">← Übersicht</button> <b>' + (FLAGGE[r0.land] || "") + " " + esc(BAHN_NAME[r0.b] || r0.bn) + " · " + wtag(r0.d) + " " + fmtD(r0.d) + "</b>" +
-      '<div class="akKnoepfe">' + tag.map(function (r) {
-        var cls = (r === wahl && !AK.alle ? "on " : "") + (r.erg ? "fertig " : "") + (r === naechst ? "naechst" : "");
-        return '<button class="akK ' + cls + '" data-nr="' + r.nr + '"><b>' + (r.nr || "?") + "</b><small>" + (r.erg ? "✓ " : "") + esc(zeitTR(r)) + "</small></button>";
-      }).join("") + '<button class="akK akAlle' + (AK.alle ? " on" : "") + '" data-nr="alle"><b>≡</b><small>alle anzeigen</small></button></div></div>';
+    var html = '<div class="card akKopf"><button class="sec" id="akZurueck">← Übersicht</button> <b>' + ortDatum(r0) + "</b>" +
+      rennKnoepfe(tag, wahl, AK.alle, naechst) + "</div>";
     (AK.alle ? tag : [wahl]).forEach(function (r) { html += rennenKarte(r); });
     html += legende();
     $("aOut").innerHTML = html;
@@ -1038,9 +1097,7 @@
     $("aOut").querySelectorAll("a[data-b]").forEach(function (a) {
       a.onclick = function (ev) {
         ev.preventDefault();
-        stadtOptionen($("rStadt"), true, a.dataset.b);
-        opt($("rTag"), tageFuer(a.dataset.b).map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), a.dataset.d);
-        zeigeRenntag(); zeigeTab("renntage");
+        rtWaehle(a.dataset.b, a.dataset.d, a.dataset.nr ? +a.dataset.nr : null, false); zeigeTab("renntage");
       };
     });
   }
@@ -1057,9 +1114,9 @@
     var de = r.land === "de", e = bewerte(r), n = Math.min(5, e.n), html = "";
     var tipp = e.ord.slice(0, n).map(function (y) { return nrB(y.p.nr) + esc(y.p.n); }).join(" · ");
     var erg = r.erg ? r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, b) { return a.pl - b.pl; }) : [];
-    html += '<div class="race"><div class="rh"><b>' + zeitHtml(r) + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + pruefIcon(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
+    html += '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + zeitHtml(r) + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + pruefIcon(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
       "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m" + (r.boden ? " · " + esc(r.boden) : "") + "</span><span>" + e.n + " Starter</span>" +
-      '<a href="#" data-b="' + esc(r.b) + '" data-d="' + r.d + '" class="small">Details &amp; alle Plätze</a>' + (r.src ? ' <a href="' + esc(r.src) + '" target="_blank" rel="noopener" class="small">Quelle</a>' : "") +
+      '<a href="#" data-b="' + esc(r.b) + '" data-d="' + r.d + '" data-nr="' + (r.nr || "") + '" class="small">Details &amp; alle Plätze</a>' + (r.src ? ' <a href="' + esc(r.src) + '" target="_blank" rel="noopener" class="small">Quelle</a>' : "") +
       '</div><div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (erg.length ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + erg.map(function (p) { return nrB(p.nr); }).join("") : "") + "</div>";
     var kopfZ = [["Rang"], ["Nr"], ["Pferd", "l"], ["Box"], [de ? "GAG" : "HP"], ["Kg"], ["Jockey", "l"], ["Trainer", "l"], ["Form", "l"], ["Markt"], ["Sieg %"], ["P1"], ["P2"], ["P3"], ["Ø Platz"]].concat(r.erg ? [["Ist"]] : []);
     var zeilen = (r.erg ? e.res.slice().sort(function (a, b) { return (a.p.pl || 99) - (b.p.pl || 99); }) : e.ord).map(function (y) {
@@ -1167,7 +1224,7 @@
     ["rStadt", "pStadt", "jStadt", "tStadt", "vStadt", "aStadt", "rkStadt", "kStadt"].forEach(function (id) {
       var el = $(id); if (!el) return;
       var lab = el.closest("label");
-      if (id === "kStadt") { if (lab) lab.style.display = w ? "none" : ""; if (!w) return; }
+      if (id === "kStadt" || id === "rStadt") { if (lab) lab.style.display = w ? "none" : ""; if (!w) return; } // Renntag/Kupon: immer genau eine Stadt
       else if (lab) lab.style.display = "none";
       if (el.value === w) return;
       if (!Array.prototype.some.call(el.options, function (o) { return o.value === w; })) return;
@@ -1207,7 +1264,7 @@
     if (t === "aktuell") aktuellZeigen();
     if (t === "rueck") rueckZeigen();
     if (t === "kupon") zeigeKupon();
-    try { history.replaceState(null, "", "#" + t + (t === "aktuell" ? akHash() : "")); } catch (e) {}
+    try { history.replaceState(null, "", "#" + t + (t === "aktuell" ? akHash() : t === "renntage" ? rtHash() : "")); } catch (e) {}
   }
   function allesNeu() { zeigeRenntag(); if (init.kupon) zeigeKupon(); if (aktiv === "rueck") rueckZeigen(); if (init.aktuell) aktuellZeigen(); }
   document.querySelectorAll("#nav button").forEach(function (b) { b.onclick = function () { zeigeTab(b.dataset.t); }; });

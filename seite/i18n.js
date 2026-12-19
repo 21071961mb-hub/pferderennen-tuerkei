@@ -57,6 +57,8 @@
     ["Alle kommenden", "Tüm gelecek yarışlar", "All upcoming"],
     ["Ergebnisse letzte 7 Tage", "Son 7 günün sonuçları", "Results of the last 7 days"],
     ["Alle Städte", "Tüm şehirler", "All cities"],
+    ["Nur Rennen dieser einen Stadt. Rennen-Nummer antippen.", "Sadece bu şehrin koşuları. Koşu numarasına dokun.", "Only races of this one city. Tap a race number."],
+    ["Am selben Tag auch:", "Aynı gün ayrıca:", "Same day also:"],
     ["Neu laden", "Yenile", "Reload"],
     ["Lade …", "Yükleniyor …", "Loading …"],
     ["Details & alle Plätze", "Detaylar ve tüm sıralar", "Details & all places"],

@@ -20,7 +20,7 @@ de: `
 <li>„Neu laden“ holt den neuesten Stand, ohne die Seite neu zu öffnen. Bleibt die Seite offen, lädt sie alle 15 Minuten selbst nach.</li></ul>
 
 <h3>3. Renntage &amp; Prognose</h3>
-<ol><li>Oben <b>Stadt</b> und <b>Renntag</b> wählen (z. B. İstanbul, Sa 05.12.2026). „Alle Städte“ zeigt alle Bahnen dieses Tages.</li>
+<ol><li>Oben <b>Stadt</b> und <b>Renntag</b> wählen (z. B. İstanbul, Sa 05.12.2026). Es wird immer nur <b>eine Stadt an einem Tag</b> gezeigt (Land → Stadt → Tag), damit man Rennen 8 der einen Stadt nie mit Rennen 1 einer anderen verwechselt. Über der Liste stehen Flagge, Stadt und Datum und die Knöpfe 1, 2, 3 … für die einzelnen Rennen („≡ alle anzeigen“ zeigt alle Rennen dieser Stadt). Laufen am selben Tag noch andere Städte, wechselt man über die Knöpfe „Am selben Tag auch“.</li>
 <li>Jedes Rennen ist eine Karte: Nummer, Startzeit, Rennart, Distanz, Boden (Kum = Sand, Sentetik = Kunstbahn, Çim = Gras), Starterzahl und 1. Preis.</li>
 <li>Die Zeile <b>Prognose</b> zeigt die wahrscheinlichste Reihenfolge. Ist das Rennen gelaufen, steht daneben der <b>Einlauf</b>.</li></ol>
 <table><thead><tr><th>Spalte</th><th>Bedeutung</th></tr></thead><tbody>
@@ -88,7 +88,7 @@ tr: `
 <li>„Yenile“ sayfayı yeniden açmadan en son durumu getirir. Sayfa açık kalırsa 15 dakikada bir kendisi yeniler.</li></ul>
 
 <h3>3. Yarış günleri ve tahmin</h3>
-<ol><li>Üstten <b>Şehir</b> ve <b>Yarış günü</b> seç (örn. İstanbul, Cmt 05.12.2026). „Tüm şehirler“ o günün bütün hipodromlarını gösterir.</li>
+<ol><li>Üstten <b>Şehir</b> ve <b>Yarış günü</b> seç (örn. İstanbul, Cmt 05.12.2026). Her zaman sadece <b>bir günde tek bir şehir</b> gösterilir (Ülke → Şehir → Gün); böylece bir şehrin 8. koşusu başka bir şehrin 1. koşusuyla asla karışmaz. Listenin üstünde bayrak, şehir ve tarih ile her koşu için 1, 2, 3 … düğmeleri var („≡ hepsini göster“ bu şehrin bütün koşularını gösterir). Aynı gün başka şehirlerde de yarış varsa „Aynı gün ayrıca“ düğmeleriyle geçilir.</li>
 <li>Her koşu bir kart: koşu no, saat, koşu türü, mesafe, pist (Kum, Sentetik, Çim), koşucu sayısı ve 1. ikramiye.</li>
 <li><b>Tahmin</b> satırı en olası sıralamayı gösterir. Koşu bittiyse yanında <b>varış</b> sırası yazar.</li></ol>
 <table><thead><tr><th>Sütun</th><th>Anlamı</th></tr></thead><tbody>
@@ -156,7 +156,7 @@ en: `
 <li>“Reload” fetches the latest data without reopening the page. If the page stays open it reloads itself every 15 minutes.</li></ul>
 
 <h3>3. Race days &amp; forecast</h3>
-<ol><li>Choose <b>City</b> and <b>Race day</b> at the top (e.g. İstanbul, Sat 05.12.2026). “All cities” shows every course racing that day.</li>
+<ol><li>Choose <b>City</b> and <b>Race day</b> at the top (e.g. İstanbul, Sat 05.12.2026). Only <b>one city on one day</b> is ever shown (country → city → day), so race 8 of one city can never be mixed up with race 1 of another. Above the list you see flag, city and date and the buttons 1, 2, 3 … for each race (“≡ show all” shows all races of this city). If other cities race the same day, switch with the “Same day also” buttons.</li>
 <li>Each race is a card: number, start time, race type, distance, surface (Kum = dirt/sand, Sentetik = synthetic, Çim = turf), runners and 1st prize.</li>
 <li>The <b>Forecast</b> line shows the most likely order. Once the race is run, the <b>result</b> appears next to it.</li></ol>
 <table><thead><tr><th>Column</th><th>Meaning</th></tr></thead><tbody>
