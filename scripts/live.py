@@ -87,6 +87,59 @@ def modus_bestimmen(ereignis: str, wunsch: str, lauf: dict, jetzt_utc: dt.dateti
     return "nichts", "kein Rennen wartet auf ein Ergebnis"
 
 
+NACHLAUF = dt.timedelta(minutes=40)   # Renntag-Wächter bleibt bis letzter Start + 40 Min offen
+
+
+def _als_utc(lokal: dt.datetime, zone: str) -> dt.datetime:
+    import zoneinfo
+    return lokal.replace(tzinfo=zoneinfo.ZoneInfo(zone)).astimezone(dt.timezone.utc).replace(tzinfo=None)
+
+
+def tagesplan(tr: dict, de: dict, jetzt_utc: dt.datetime) -> dict:
+    """Für den Renntag-Wächter: heutige Starts (Türkei + Deutschland) in UTC.
+    zustand: kein_renntag | vor_start | laeuft | vorbei;  offen = Rennen, die gerade auf ihr Ergebnis warten."""
+    starts = []
+    for daten, zone, mod in ((tr, "Europe/Istanbul", tr_aktuell), (de, "Europe/Berlin", de_aktuell)):
+        heute = _als_lokal(jetzt_utc, zone).date().isoformat()
+        for r in daten.get("rennen", []):
+            s = mod.start_zeit(r)
+            if s is not None and r.get("d") == heute:
+                starts.append(_als_utc(s, zone))
+    j_tr = _als_lokal(jetzt_utc, "Europe/Istanbul")
+    j_de = _als_lokal(jetzt_utc, "Europe/Berlin")
+    o_tr, o_de = offene(tr, de, j_tr, j_de)
+    plan = {"offen": len(o_tr) + len(o_de), "erster": "", "letzter": "", "ende": ""}
+    if not starts:
+        plan["zustand"] = "kein_renntag"
+        return plan
+    erster, letzter = min(starts), max(starts)
+    ende = letzter + NACHLAUF
+    plan.update(erster=erster.strftime("%H:%M"), letzter=letzter.strftime("%H:%M"), ende=ende.strftime("%H:%M"))
+    if jetzt_utc < erster:
+        plan["zustand"] = "vor_start"
+    elif jetzt_utc <= ende or plan["offen"]:
+        plan["zustand"] = "laeuft"
+    else:
+        plan["zustand"] = "vorbei"
+    return plan
+
+
+def _als_lokal(utc: dt.datetime, zone: str) -> dt.datetime:
+    import zoneinfo
+    return utc.replace(tzinfo=dt.timezone.utc).astimezone(zoneinfo.ZoneInfo(zone)).replace(tzinfo=None)
+
+
+def cmd_tagesplan(a) -> int:
+    code = os.environ.get("SEITEN_CODE", "")
+    plan = tagesplan(_laden(TR_BIN, code), _laden(DE_BIN, code), utc_jetzt())
+    print(f"Renntag (UTC): {plan['zustand']}, erster Start {plan['erster'] or '-'}, letzter {plan['letzter'] or '-'}, "
+          f"Wächter bis {plan['ende'] or '-'}, wartend {plan['offen']}")
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
+            f.write(f"zustand={plan['zustand']}\noffen={plan['offen']}\n")
+    return 0
+
+
 def cmd_modus(a) -> int:
     code = os.environ.get("SEITEN_CODE", "")
     tr, de = _laden(TR_BIN, code), _laden(DE_BIN, code)
@@ -146,7 +199,10 @@ def main() -> int:
     m.add_argument("--wunsch", default="")
     sub.add_parser("ergebnisse")
     sub.add_parser("voll-gelaufen")
+    sub.add_parser("tagesplan")
     a = ap.parse_args()
+    if a.was == "tagesplan":
+        return cmd_tagesplan(a)
     if a.was == "modus":
         return cmd_modus(a)
     if a.was == "voll-gelaufen":

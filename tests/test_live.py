@@ -159,5 +159,35 @@ class Modus(unittest.TestCase):
         self.assertEqual(live.modus_bestimmen("schedule", "", alt, j, 2)[0], "voll")                     # 2 h 45 min her
 
 
+class Tagesplan(unittest.TestCase):
+    """Renntag-Wächter: vom ersten Start bis letzter Start + 40 Min offen (Zeiten in UTC)."""
+    def setUp(self):
+        import live
+        self.live = live
+        # Türkei 13:30 und 22:00 Ortszeit (= 10:30 / 19:00 UTC), Deutschland 13:00 (= 12:00 UTC); gestern zählt nicht
+        self.tr = {"rennen": [{"d": "2026-12-19", "z": "13:30", "erg": 1}, {"d": "2026-12-19", "z": "22:00", "erg": 0},
+                              {"d": "2026-12-18", "z": "23:30", "erg": 0}]}
+        self.de = {"rennen": [{"d": "2026-12-19", "z": "13:00", "erg": 1, "src": "x"}]}
+
+    def plan(self, h, m, tr=None, de=None):
+        return self.live.tagesplan(self.tr if tr is None else tr, self.de if de is None else de,
+                                   dt.datetime(2026, 12, 19, h, m))
+
+    def test_zeiten_in_utc(self):
+        p = self.plan(9, 0)
+        self.assertEqual((p["zustand"], p["erster"], p["letzter"], p["ende"]), ("vor_start", "10:30", "19:00", "19:40"))
+
+    def test_laeuft_und_ende(self):
+        self.assertEqual(self.plan(12, 0)["zustand"], "laeuft")
+        self.assertEqual(self.plan(19, 40)["zustand"], "laeuft")
+        self.assertEqual(self.plan(19, 41)["zustand"], "laeuft")   # 22:00-Rennen wartet noch (offen) -> bleibt offen
+        tr = copy.deepcopy(self.tr)
+        tr["rennen"][1]["erg"] = 1
+        self.assertEqual(self.plan(19, 41, tr=tr)["zustand"], "vorbei")
+
+    def test_kein_renntag(self):
+        self.assertEqual(self.plan(12, 0, tr={"rennen": []}, de={"rennen": []})["zustand"], "kein_renntag")
+
+
 if __name__ == "__main__":
     unittest.main()

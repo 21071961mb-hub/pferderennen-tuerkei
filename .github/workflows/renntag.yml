@@ -1,0 +1,58 @@
+# Renntag-Wächter
+#   GitHubs Zeitplan (cron) startet Läufe oft 30–60 Minuten zu spät. Dieser Wächter bleibt deshalb am Renntag
+#   vom ersten Start bis zum letzten Start + 40 Minuten offen und stößt alle 10 Minuten "Aktuelle Rennen"
+#   im Modus live an – aber nur, wenn gerade ein Rennen auf sein Ergebnis wartet (scripts/live.py tagesplan).
+#   Er selbst schreibt nichts ins Repository und veröffentlicht nichts (nur lesen + anstoßen).
+#   Ein Job darf höchstens 6 Stunden laufen -> zwei Starts pro Tag (09:05 und 15:00 UTC), je bis zu 5 h 45 min.
+#   Eigene Warteschlange "renntag-waechter": nie zwei Wächter gleichzeitig; die Läufe selbst stehen in "pages".
+#   Kostenlos (öffentliches Repository). Von tjk.org wird nichts geladen.
+name: Renntag-Wächter
+
+on:
+  schedule:
+    - cron: "5 9 * * *"
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: renntag-waechter
+  cancel-in-progress: false
+
+jobs:
+  waechter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    env:
+      SEITEN_CODE: ${{ secrets.SEITEN_CODE }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Werkzeuge
+        run: pip install --quiet requests beautifulsoup4 cryptography
+      - name: Wachen (alle 10 Minuten)
+        run: |
+          if [ -z "$SEITEN_CODE" ]; then echo "::notice::Kein Secret SEITEN_CODE – nichts zu tun."; exit 0; fi
+          start=$(date -u +%s)
+          while [ $(( $(date -u +%s) - start )) -lt 20700 ]; do      # 5 h 45 min
+            git fetch -q origin main && git reset -q --hard origin/main   # neuesten Stand lesen (nur lesen)
+            rm -f plan.txt; GITHUB_OUTPUT=plan.txt python scripts/live.py tagesplan
+            zustand=$(grep '^zustand=' plan.txt | cut -d= -f2); offen=$(grep '^offen=' plan.txt | cut -d= -f2)
+            case "$zustand" in
+              kein_renntag) echo "Heute kein Rennen – Ende."; exit 0 ;;
+              vorbei)       echo "Letztes Rennen + 40 Min vorbei, alles da – Ende."; exit 0 ;;
+              laeuft)
+                if [ "${offen:-0}" -gt 0 ]; then
+                  gh workflow run aktuell.yml --ref main -f modus=live && echo "$(date -u +%H:%M) UTC: live angestoßen ($offen wartend)" \
+                    || echo "::warning::Anstoß fehlgeschlagen"
+                fi ;;
+            esac
+            sleep 600
+          done
+          echo "Zeitgrenze erreicht – der nächste Wächter-Start übernimmt."
