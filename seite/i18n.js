@@ -45,6 +45,8 @@
     ["Zeitraum", "Zaman", "Period"],
     ["Heute", "Bugün", "Today"],
     ["← Übersicht", "← Genel bakış", "← Overview"],
+    ["✓ 2 Quellen", "✓ 2 kaynak", "✓ 2 sources"],
+    ["⚠ Abweichung", "⚠ Fark var", "⚠ Mismatch"],
     ["alle anzeigen", "hepsini göster", "show all"],
     ["✓ alle gelaufen", "✓ hepsi koşuldu", "✓ all finished"],
     ["Tippe auf eine Karte, um nur diesen Renntag zu öffnen.", "Sadece o yarış gününü açmak için bir karta dokun.", "Tap a card to open only that race day."],

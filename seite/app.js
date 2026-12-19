@@ -41,6 +41,7 @@
     D0.namen = D0.namen || {};
     Object.keys(T.namen || {}).forEach(function (k) { if (!D0.namen[k]) D0.namen[k] = T.namen[k]; });
     D0.trStand = T.stand;
+    D0.pruefung = T.pruefung || {};
   }
   // Startwert aus der Seite (lokaler Stand), online neuer Stand aus inhalt/tr.bin
   function trLaden(fertig) {
@@ -392,7 +393,7 @@
       if (!r.erg) zeilen = e.ord;
       var tipp = e.ord.slice(0, Math.min(5, e.n)).map(function (x) { return '<b class="nr">' + (x.p.nr || "?") + "</b>" + esc(x.p.n); }).join(" · ");
       var sieger = r.p.find(function (p) { return p.pl === 1; });
-      html += '<div class="race"><div class="rh"><b>' + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + esc(r.z) : "") + "</b><span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
+      html += '<div class="race"><div class="rh"><b>' + (r.land === "de" ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + (r.z ? " · " + esc(r.z) : "") + "</b>" + pruefIcon(r) + "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m · " + esc(r.boden || "?") +
         "</span><span>" + e.n + " Starter</span>" + (r.preis ? "<span>1. Preis " + r.preis.toLocaleString("de-DE") + (r.land === "de" ? " €" : " TL") + "</span>" : "") +
         '<span class="muted small">' + (r.yb ? "Quelle: yenibeygir.com" : r.prog ? "mit TJK-Programm" : "nur Ergebnisdaten") + (e.marktArt ? " · Markt: " + e.marktArt : "") + "</span></div>" +
         '<div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (sieger ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return '<b class="nr">' + p.nr + "</b>"; }).join("") : "") + "</div>" +
@@ -502,11 +503,17 @@
   // ------------------------------------------------------------------ Tabs: Jockeys / Trainer / Abstammung (gleiche Logik)
   function ranglisteInit(prefix, schluessel, titel) {
     var f = $(prefix + "Filter");
-    f.innerHTML = '<label class="f">Stadt<select id="' + prefix + 'Stadt"></select></label><label class="f">Boden<select id="' + prefix + 'Boden"><option value="">alle</option><option>Kum</option><option>Sentetik</option><option>Çim</option></select></label>' +
+    // Jockeys: schlichte Länderauswahl statt Stadt (gleich wie Land oben, Statistik je Land)
+    var ortWahl = prefix === "j" ? '<label class="f">Land<select id="jLand"><option value="">Alle Länder</option><option value="tr">🇹🇷 Türkei</option><option value="de">🇩🇪 Deutschland</option></select></label>'
+      : '<label class="f">Stadt<select id="' + prefix + 'Stadt"></select></label>';
+    f.innerHTML = ortWahl + '<label class="f">Boden<select id="' + prefix + 'Boden"><option value="">alle</option><option>Kum</option><option>Sentetik</option><option>Çim</option></select></label>' +
       '<label class="f">Mindestens Starts<input type="number" id="' + prefix + 'Min" value="3" min="1" style="width:70px"></label><label class="f">Suche<input type="text" id="' + prefix + 'Such"></label>';
-    stadtOptionen($(prefix + "Stadt"), true, "");
+    if (prefix === "j") {
+      var jl = $("jLand"); jl.value = LAND;
+      jl.onchange = function () { try { localStorage.setItem("pr-land", jl.value); localStorage.removeItem("pr-stadt"); history.replaceState(null, "", "#jockeys"); } catch (e) {} location.reload(); };
+    } else stadtOptionen($(prefix + "Stadt"), true, "");
     function zeige() {
-      var b = $(prefix + "Stadt").value, bo = $(prefix + "Boden").value, min = +$(prefix + "Min").value || 1, q = $(prefix + "Such").value.trim().toLocaleUpperCase("tr");
+      var b = $(prefix + "Stadt") ? $(prefix + "Stadt").value : "", bo = $(prefix + "Boden").value, min = +$(prefix + "Min").value || 1, q = $(prefix + "Such").value.trim().toLocaleUpperCase("tr");
       var st = {};
       R.forEach(function (r) {
         if (!r.erg || (b && r.b !== b) || (bo && r.boden !== bo)) return;
@@ -529,7 +536,7 @@
         }));
       sortierbar($(prefix + "Out").querySelector("table"));
     }
-    ["Stadt", "Boden", "Min", "Such"].forEach(function (s) { $(prefix + s).oninput = zeige; $(prefix + s).onchange = zeige; });
+    ["Stadt", "Boden", "Min", "Such"].forEach(function (s) { if (!$(prefix + s)) return; $(prefix + s).oninput = zeige; $(prefix + s).onchange = zeige; });
     zeige();
   }
 
@@ -711,11 +718,20 @@
       };
     });
   }
+  // Gegenprüfung mit zweiter Quelle (tr_check.py): ✓ stimmt überein / ⚠ Abweichung
+  function pruefIcon(r) {
+    var q = (D.pruefung || {})[r.id];
+    if (!q) return "";
+    var sp = window.SPRACHE || "de";
+    if (q.ok) return ' <span class="pill pA" title="' + esc({ de: "2 Quellen stimmen überein (yenibeygir.com + " + q.q + ")" + (q.erg ? ", auch das Ergebnis" : ""),
+      tr: "2 kaynak aynı (yenibeygir.com + " + q.q + ")" + (q.erg ? ", sonuç da" : ""), en: "2 sources agree (yenibeygir.com + " + q.q + ")" + (q.erg ? ", result too" : "") }[sp]) + '">✓ 2 Quellen</span>';
+    return ' <span class="pill pB" title="' + esc({ de: "Abweichung yenibeygir.com / ", tr: "Fark: yenibeygir.com / ", en: "Mismatch yenibeygir.com / " }[sp] + q.q + ": " + q.abw.join("; ")) + '">⚠ Abweichung</span>';
+  }
   function rennenKarte(r) {
     var de = r.land === "de", e = bewerte(r), n = Math.min(5, e.n), html = "";
     var tipp = e.ord.slice(0, n).map(function (y) { return nrB(y.p.nr) + esc(y.p.n); }).join(" · ");
     var erg = r.erg ? r.p.filter(function (p) { return p.pl && p.pl <= 5; }).sort(function (a, b) { return a.pl - b.pl; }) : [];
-    html += '<div class="race"><div class="rh"><b>' + esc(r.z || "") + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
+    html += '<div class="race"><div class="rh"><b>' + esc(r.z || "") + " · " + (de ? "Rennen " + (r.nr || "") : (r.nr || "") + ". Koşu") + "</b>" + bisStart(r) + pruefIcon(r) + (r.name ? "<span>" + esc(r.name) + "</span>" : "") +
       "<span>" + esc(r.kat || "") + "</span><span>" + (r.dist || "?") + " m" + (r.boden ? " · " + esc(r.boden) : "") + "</span><span>" + e.n + " Starter</span>" +
       '<a href="#" data-b="' + esc(r.b) + '" data-d="' + r.d + '" class="small">Details &amp; alle Plätze</a>' + (r.src ? ' <a href="' + esc(r.src) + '" target="_blank" rel="noopener" class="small">Quelle</a>' : "") +
       '</div><div class="tip">Prognose (wahrscheinlichste Reihenfolge): ' + tipp + (erg.length ? ' &nbsp;|&nbsp; <b>Einlauf:</b> ' + erg.map(function (p) { return nrB(p.nr); }).join("") : "") + "</div>";
@@ -784,7 +800,7 @@
       return "<tr>" + td('<span class="jStar">★ ' + esc(s[0]) + "</span>", null, "l") + td(s[1]) + td(l.filter(function (x) { return x.p.pl != null; }).length) + td(l.filter(function (x) { return x.p.pl === 1; }).length) +
         td(next.map(function (x) { return fmtD(x.r.d) + " " + esc(BAHN_NAME[x.r.b] || x.r.bn) + " R" + (x.r.nr || "") + " · " + esc(x.p.n); }).join("<br>") || '<span class="muted">–</span>', null, "l") + "</tr>";
     })) + "</div></div>";
-    Object.keys(TOPJ).forEach(function (land) {
+    Object.keys(TOPJ).filter(function (land) { return !LAND || land === LAND; }).forEach(function (land) {
       html += '<div class="card"><h2>' + (FLAGGE[land] || "") + " Top 10 Jockeys · <span>" + ({ tr: "Türkei", de: "Deutschland" }[land] || land) + '</span></h2><div class="tablewrap">' +
         tabelle([["#"], ["Jockey", "l"], ["Starts"], ["Siege"], ["Sieg %"], ["Top 3"]], TOPJ[land].liste.map(function (x, i) {
           return "<tr>" + td(i + 1) + td(jName(x[0], land), null, "l") + td(x[1].n) + td(x[1].s) + td(pct(x[1].s / x[1].n, 0), x[1].s / x[1].n) + td(x[1].t3) + "</tr>";
@@ -829,18 +845,18 @@
     aktiv = t;
     document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.dataset.t === t); });
     document.querySelectorAll("main > section").forEach(function (s) { s.classList.toggle("sec-hidden", s.id !== "t-" + t); });
+    var gsl = $("gStadt") && $("gStadt").closest("label"); if (gsl) gsl.style.display = t === "jockeys" ? "none" : ""; // Jockeys: nur Land, keine Stadt
     if (!init[t]) {
       init[t] = true;
       if (t === "kupon") kuponInit();
       if (t === "pferde") pferdeInit();
-      if (t === "jockeys") ranglisteInit("j", function (p) { return p.j; }, "Jockeys");
+      if (t === "jockeys") { ranglisteInit("j", function (p) { return p.j; }, "Jockeys"); starsZeigen(); }
       if (t === "trainer") ranglisteInit("t", function (p) { return p.t; }, "Trainer");
       if (t === "vater") ranglisteInit("v", function (p) { return p.v; }, "Väter (Abstammung)");
       if (t === "bahnen") bahnenZeigen();
       if (t === "rueck") rueckInit();
       if (t === "hilfe") hilfe();
       if (t === "aktuell") aktuellInit();
-      if (t === "stars") starsZeigen();
       stadtSync(true);
     }
     if (t === "aktuell") aktuellZeigen();
@@ -862,6 +878,7 @@
   zeigeRenntag();
   var h = (location.hash || "").slice(1), ht = h.split("/");
   if (ht[0] === "aktuell" && ht[1] && ht[2]) AK = { b: ht[1], d: ht[2], nr: ht[3] && ht[3] !== "alle" ? +ht[3] : null, alle: ht.indexOf("alle") > 2 };
+  if (ht[0] === "stars") ht[0] = "jockeys"; // alter Reiter, jetzt unten auf der Jockeys-Seite
   if (ht[0] && document.getElementById("t-" + ht[0])) zeigeTab(ht[0]);
   }
   trLaden(function () { deLadenStart(haupt); });
