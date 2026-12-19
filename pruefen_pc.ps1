@@ -6,6 +6,16 @@ param([switch]$still)
 $env:PYTHONUTF8 = "1"
 $repo = Split-Path -Parent $MyInvocation.MyCommand.Path
 Set-Location $repo
+if ($still) {
+    # Aufgabenplanung: nie auf eine (unsichtbare) Eingabe warten, alles ins Protokoll schreiben
+    $env:GIT_TERMINAL_PROMPT = "0"
+    $env:GCM_INTERACTIVE = "never"
+    $log = Join-Path $env:LOCALAPPDATA "Pferderennen\abgleich.log"
+    New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
+    if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Remove-Item $log }
+    Start-Transcript -Path $log -Append | Out-Null
+    gh auth status 2>&1 | Select-Object -First 3
+}
 $codeDatei = Join-Path $repo "zugangscode.txt"
 if (-not (Test-Path $codeDatei)) { Write-Host "zugangscode.txt fehlt (erst hochladen.cmd einmal starten)."; if (-not $still) { Read-Host "Enter zum Schließen" }; exit 1 }
 git pull --rebase --autostash -q
@@ -23,3 +33,4 @@ if ($ok -eq 0) {
     } else { Write-Host "Keine Änderung." }
 }
 if (-not $still) { Read-Host "Enter zum Schließen" }
+if ($still) { Stop-Transcript | Out-Null }
