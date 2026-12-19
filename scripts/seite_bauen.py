@@ -132,7 +132,7 @@ def code_passt(blob: bytes, code: str) -> bool:
 def code_pruefen(code: str) -> bool:
     """Schutz gegen falschen Code: Die schon online liegenden Dateien (tr.bin/de.bin werden von GitHub
     mit dem echten Code erneuert) müssen sich mit dem neuen Code öffnen lassen. Gibt es keine, ist alles erlaubt."""
-    ref = [ROOT / "online" / "inhalt" / n for n in ("tr.bin", "de.bin", "seite.bin")]
+    ref = [ROOT / "online" / "inhalt" / n for n in ("tr.bin", "de.bin", "hk.bin", "seite.bin")]
     ref = [f for f in ref if f.exists()]
     return not ref or any(code_passt(f.read_bytes(), code) for f in ref)
 
@@ -182,9 +182,9 @@ def main() -> int:
         print("ABBRUCH: Der Zugangscode passt nicht zu den Dateien, die schon online liegen "
               "(falscher Code in SEITEN_CODE?). Es wurde nichts verändert.")
         return 1
-    # inhalt/de.bin und inhalt/tr.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
+    # inhalt/de.bin, tr.bin und hk.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin")
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "hk.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin")
                 if (ZIEL / "inhalt" / n).exists()}
     code = os.environ.get("SEITEN_CODE", "")
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt
