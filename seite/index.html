@@ -62,6 +62,11 @@
   .sec-hidden{display:none}
   .small{font-size:12px}
   @media(max-width:700px){main{padding:8px} .card{padding:10px} th,td{padding:4px}}
+  .global{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:8px;font-size:13px;color:#c9d2e3}
+  .global select{margin-left:6px;padding:4px 6px;border-radius:6px;border:0;font-size:14px;max-width:260px}
+  .jStar{color:#7b2cbf;font-weight:800}
+  .jT5{font-weight:700;background:#ffe8a3;border-radius:4px;padding:0 4px}
+  .jT10{font-weight:600;background:#dcebff;border-radius:4px;padding:0 4px}
 </style>
 </head>
 <body>
@@ -69,6 +74,7 @@
   <div id="sprachen" class="spr"></div>
   <h1>🐎 Pferderennen-Statistik · Türkei &amp; Deutschland</h1>
   <p id="stand"></p>
+  <div class="global"><label>Land <select id="gLand"><option value="">Alle Länder</option><option value="tr">🇹🇷 Türkei</option><option value="de">🇩🇪 Deutschland</option><option disabled>── demnächst ──</option><option value="gb" disabled>🇬🇧 Großbritannien</option><option value="ie" disabled>🇮🇪 Irland</option><option value="fr" disabled>🇫🇷 Frankreich</option><option value="us" disabled>🇺🇸 USA</option><option value="hk" disabled>🇭🇰 Hongkong</option><option value="jp" disabled>🇯🇵 Japan</option><option value="au" disabled>🇦🇺 Australien</option><option value="ae" disabled>🇦🇪 VAE (Dubai)</option><option value="sa" disabled>🇸🇦 Saudi-Arabien</option></select></label><label>Stadt <select id="gStadt"></select></label></div>
 </header>
 <nav id="nav">
   <button data-t="aktuell">Aktuelle Rennen</button>
@@ -80,6 +86,7 @@
   <button data-t="vater">Abstammung</button>
   <button data-t="bahnen">Bahnen</button>
   <button data-t="rueck">Rückprüfung</button>
+  <button data-t="stars">★ Star-Jockeys</button>
   <button data-t="hilfe">Anleitung</button>
 </nav>
 <main>
@@ -103,7 +110,6 @@
   <section id="t-aktuell" class="sec-hidden">
     <div class="card">
       <div class="row">
-        <label class="f">Land<select id="aLand"><option value="">Alle Länder</option><option value="tr">🇹🇷 Türkei</option><option value="de">🇩🇪 Deutschland</option><option disabled>── demnächst ──</option><option value="gb" disabled>🇬🇧 Großbritannien</option><option value="ie" disabled>🇮🇪 Irland</option><option value="fr" disabled>🇫🇷 Frankreich</option><option value="us" disabled>🇺🇸 USA</option><option value="hk" disabled>🇭🇰 Hongkong</option><option value="jp" disabled>🇯🇵 Japan</option><option value="au" disabled>🇦🇺 Australien</option><option value="ae" disabled>🇦🇪 VAE (Dubai)</option><option value="sa" disabled>🇸🇦 Saudi-Arabien</option></select></label>
         <label class="f">Zeitraum<select id="aZeit"><option value="heute">Heute</option><option value="morgen">Morgen</option><option value="kommend">Alle kommenden</option><option value="zuletzt">Ergebnisse letzte 7 Tage</option></select></label>
         <label class="f">Stadt<select id="aStadt"></select></label>
         <button class="sec" id="aNeu">Neu laden</button>
@@ -112,6 +118,8 @@
     </div>
     <div id="aOut"></div>
   </section>
+
+  <section id="t-stars" class="sec-hidden"><div id="sOut"></div></section>
 
   <section id="t-kupon" class="sec-hidden">
     <div class="card">
