@@ -14,7 +14,14 @@ if ($still) {
     New-Item -ItemType Directory -Force (Split-Path $log) | Out-Null
     if ((Test-Path $log) -and (Get-Item $log).Length -gt 1MB) { Remove-Item $log }
     Start-Transcript -Path $log -Append | Out-Null
-    gh auth status 2>&1 | Select-Object -First 3
+    # gh-Anmeldung liegt evtl. nur im Speicherbereich der Claude-App (Store-App) -> diesen Ordner mitbenutzen
+    gh auth status *> $null
+    if ($LASTEXITCODE -ne 0) {
+        $cfg = Get-ChildItem (Join-Path $env:LOCALAPPDATA "Packages") -Directory -Filter "*Claude*" -ErrorAction SilentlyContinue |
+            ForEach-Object { Join-Path $_.FullName "LocalCache\Roaming\GitHub CLI" } | Where-Object { Test-Path (Join-Path $_ "hosts.yml") } | Select-Object -First 1
+        if ($cfg) { $env:GH_CONFIG_DIR = $cfg }
+    }
+    gh auth status 2>&1 | Select-Object -First 2
 }
 $codeDatei = Join-Path $repo "zugangscode.txt"
 if (-not (Test-Path $codeDatei)) { Write-Host "zugangscode.txt fehlt (erst hochladen.cmd einmal starten)."; if (-not $still) { Read-Host "Enter zum Schließen" }; exit 1 }
