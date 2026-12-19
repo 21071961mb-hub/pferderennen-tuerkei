@@ -1102,13 +1102,19 @@
     });
   }
   // Gegenprüfung mit zweiter Quelle (tr_check.py): ✓ stimmt überein / ⚠ Abweichung
+  // Abweichungs-Texte aus tr_check.py (deutsch) für TR/EN übersetzen
+  var PW = { tr: { Uhrzeit: "Saat", Distanz: "Mesafe", Boden: "Pist", Pferde: "Atlar", Pferd: "At", Jockey: "Jokey", Box: "Start", Kilo: "Kilo", Nichtstarter: "Koşmaz", Platz: "Derece", Ergebnis: "Sonuç", ja: "evet", nein: "hayır", fehlt: "yok", bei: "–" },
+    en: { Uhrzeit: "Time", Distanz: "Distance", Boden: "Surface", Pferde: "Horses", Pferd: "Horse", Jockey: "Jockey", Box: "Draw", Kilo: "Weight", Nichtstarter: "Non-runner", Platz: "Place", Ergebnis: "Result", ja: "yes", nein: "no", fehlt: "missing", bei: "at" } };
+  function pwTxt(s) { var m = PW[window.SPRACHE]; return m ? String(s).replace(/\b(Uhrzeit|Distanz|Boden|Pferde|Pferd|Jockey|Box|Kilo|Nichtstarter|Platz|Ergebnis|ja|nein|fehlt|bei)\b/g, function (w) { return m[w]; }) : String(s); }
   function pruefIcon(r) {
     var q = (D.pruefung || {})[r.id];
     if (!q) return "";
-    var sp = window.SPRACHE || "de";
+    var sp = window.SPRACHE || "de", f = (q.f || []).map(pwTxt).join(", ");
+    var gepr = f ? { de: " · geprüft: ", tr: " · kontrol: ", en: " · checked: " }[sp] + f : "";
     if (q.ok) return ' <span class="pill pA" title="' + esc({ de: "2 Quellen stimmen überein (yenibeygir.com + " + q.q + ")" + (q.erg ? ", auch das Ergebnis" : ""),
-      tr: "2 kaynak aynı (yenibeygir.com + " + q.q + ")" + (q.erg ? ", sonuç da" : ""), en: "2 sources agree (yenibeygir.com + " + q.q + ")" + (q.erg ? ", result too" : "") }[sp]) + '">✓ 2 Quellen</span>';
-    return ' <span class="pill pB" title="' + esc({ de: "Abweichung yenibeygir.com / ", tr: "Fark: yenibeygir.com / ", en: "Mismatch yenibeygir.com / " }[sp] + q.q + ": " + q.abw.join("; ")) + '">⚠ Abweichung</span>';
+      tr: "2 kaynak aynı (yenibeygir.com + " + q.q + ")" + (q.erg ? ", sonuç da" : ""), en: "2 sources agree (yenibeygir.com + " + q.q + ")" + (q.erg ? ", result too" : "") }[sp] + gepr + " · " + q.t) + '">✓ 2 Quellen</span>';
+    // Abweichung sichtbar (auch am Handy, wo es keinen Maus-Hinweis gibt)
+    return ' <span class="pill pB">⚠ Abweichung</span><span class="small" style="flex-basis:100%;color:#a3560a">' + esc("yenibeygir.com / " + q.q + ": " + q.abw.map(pwTxt).join("; ")) + "</span>";
   }
   function rennenKarte(r) {
     var de = r.land === "de", e = bewerte(r), n = Math.min(5, e.n), html = "";
