@@ -7,14 +7,19 @@
 Regeln (Boylu): je Land die beliebtesten Wettarten, höchstens 2 verschiedene Wettarten je Renntag und Stadt.
   Türkei:      6'lı Ganyan (Altılı): 2 Kupons je Renntag/Stadt auf die 1. Altılı (Einsatz < 1.000 TL und < 5.000 TL),
                Birim 1,25 TL (Diyarbakır, Elazığ, Şanlıurfa 1 TL), mindestens 20 TL.
+               Ab Modell v3: Altılı-Kupons mischen Modell (15 %) und AGF (85 %), sobald die AGF für alle 6 Ayaks
+               da ist. AGF = Anteil der Altılı-Einsätze je Pferd; der Pool der 1. Altılı schließt mit dem Start der
+               1. Koşu, die Tipps werden mindestens 20 min vorher festgeschrieben. Ohne AGF: nur das Modell.
                İkili (sırasız): je Koşu 1 Kombination, 100 TL.
   Deutschland: Zweierwette und Dreierwette, je Rennen 1 Kombination zu 10 €.
   Hongkong:    Win (Sieg) und Quinella (erste zwei, Reihenfolge egal), je Rennen 1 Tipp zu HK$10.
                (Keine offizielle Aufschlüsselung nach Wettart; Win/Place/Quinella sind zusammen der Hauptteil des Umsatzes.)
 
 Ehrlichkeit:
-  - Tipps nutzen nur das Modell (seite/app.js bewerte, hier scripts/modell.py) mit Läufen VOR dem Renntag.
-    Der Markt (AGF/Ganyan) wird nicht benutzt, weil er beim Festschreiben noch nicht feststeht.
+  - Tipps nutzen das Modell (seite/app.js bewerte, hier scripts/modell.py) mit Läufen VOR dem Renntag.
+    İkili/DE/HK: ohne Markt. Altılı: zusätzlich die AGF, aber nur so, wie sie beim Festschreiben (vor dem
+    1. Rennen) auf der Seite steht. Rückwirkend steht nur die End-AGF zur Verfügung (kurz vor dem Start ist sie
+    fast gleich, aber nicht genau) – die Rückprüfung der Altılı ist dadurch etwas zu optimistisch.
   - Auszahlungen sind die echten: TR von yenibeygir.com (6'lı je Kolon = Tevzi/bilen, İkili je 1 TL),
     DE "Quoten zu 1 €" von deutscher-galopp.de, HK Toto-Dividenden von racing.hkjc.com (je HK$1 umgerechnet). Fehlt eine Quote, zählt nur Treffer/kein Treffer, nie ein Betrag.
   - Live-Tipps werden einmal festgeschrieben und nie geändert; tipps/siegel.csv (öffentlich, bei GitHub mit
@@ -50,6 +55,10 @@ LIVE_START = "2026-12-19"
 BIRIM = {"diyarbakir": 1.0, "elazig": 1.0, "sanliurfa": 1.0}
 BIRIM_STANDARD = 1.25
 ALTILI_BUDGETS = (1000, 5000)      # Einsatz jeweils KLEINER als dieser Betrag
+ALTILI_ALPHA = 15                   # Altılı: Anteil Modell in % (Rest AGF). Rückprüfung 721 Altılı (12/2025–12/2026):
+                                    #   6/6 bei < 1.000 TL 5,4 % -> 16,9 %, bei < 5.000 TL 14,0 % -> 31,5 %
+AGF_ANTEIL = 0.8                    # AGF gilt als vorhanden, wenn mindestens 80 % der Starter jedes Ayaks eine haben
+AGF_WARTEN_MIN = 90                 # TR: bis 90 min vor dem 1. Rennen auf die AGF warten, danach ohne AGF festschreiben
 MIN_KUPON = 20.0
 IKILI_EINSATZ = 100
 DE_EINSATZ = 10
@@ -97,8 +106,8 @@ def utc_jetzt() -> str:
 
 
 # ------------------------------------------------------------------ Tipps
-def wahrscheinlichkeiten(m: Modell, r: dict) -> list[tuple[int, float]]:
-    res = m.bewerte(r, alpha=100)
+def wahrscheinlichkeiten(m: Modell, r: dict, alpha: float = 100) -> list[tuple[int, float]]:
+    res = m.bewerte(r, alpha=alpha)
     out = [(x["p"]["nr"], x["pSieg"]) for x in res if x["p"].get("nr") is not None]
     return sorted(out, key=lambda t: -t[1])
 
@@ -129,28 +138,35 @@ def dreier_tipp(probs):
 
 
 def altili_kupon(beine: list[list[tuple[int, float]]], b: float, budget: float):
-    """Gierig: mit dem Favoriten je Ayak anfangen, dann immer das Pferd dazunehmen, das die Trefferchance je
-    zusätzlichem Einsatz am stärksten erhöht, solange der Einsatz unter dem Budget bleibt. Klare Favoriten
-    bleiben dadurch Banko, offene Ayaks bekommen mehr Pferde."""
+    """Genau: von allen Aufteilungen (Pferde je Ayak, immer die wahrscheinlichsten zuerst), deren Einsatz unter
+    dem Budget bleibt, die mit der höchsten Trefferchance (Produkt der Ayak-Chancen). Klare Favoriten bleiben
+    Banko, offene Ayaks bekommen mehr Pferde. (Bis v2: gierig, ein Pferd nach dem anderen – trifft bei gleichem
+    Einsatz etwas seltener.)"""
+    max_kolon = int((budget - 1e-9) // b)
+    kum = []
+    for bein in beine:
+        c = [0.0]
+        for x in bein:
+            c.append(c[-1] + x[1])
+        kum.append(c)
+    best = {"w": -1.0, "n": [1] * len(beine)}
     n = [1] * len(beine)
-    s = [bein[0][1] for bein in beine]
-    while True:
-        kolon = math.prod(n)
-        best, best_wert = None, 0.0
-        for i, bein in enumerate(beine):
-            if n[i] >= len(bein):
-                continue
-            neu_kosten = b * kolon / n[i] * (n[i] + 1)
-            if neu_kosten >= budget - 1e-9:
-                continue
-            p_neu = bein[n[i]][1]
-            wert = math.log((s[i] + p_neu) / max(s[i], 1e-12)) / math.log((n[i] + 1) / n[i])
-            if wert > best_wert:
-                best, best_wert = i, wert
-        if best is None:
-            break
-        s[best] += beine[best][n[best]][1]
-        n[best] += 1
+
+    def suche(i: int, prod: int, w: float) -> None:
+        if i == len(beine):
+            if w > best["w"] + 1e-15:
+                best["w"], best["n"] = w, n.copy()
+            return
+        for k in range(1, len(beine[i]) + 1):
+            if prod * k > max_kolon:
+                break
+            n[i] = k
+            suche(i + 1, prod * k, w * kum[i][k])
+        n[i] = 1
+
+    suche(0, 1, 1.0)
+    n = best["n"]
+    s = [kum[i][k] for i, k in enumerate(n)]
     kolon = math.prod(n)
     einsatz = round(b * kolon, 2)
     if einsatz < MIN_KUPON:  # sehr klare Tage: mehrfach spielen (Misli), bis 20 TL erreicht sind
@@ -264,16 +280,24 @@ def kategorie(k: str | None) -> str:
 
 
 # ------------------------------------------------------------------ Tipps eines Renntags (eine Stadt)
+def agf_da(r: dict) -> bool:
+    f = feld(r)
+    return bool(f) and sum(1 for p in f if p.get("agf") is not None) >= AGF_ANTEIL * len(f)
+
+
 def tipps_tr(m: Modell, tag: list[dict]) -> list[dict]:
     wetten = []
     probs = {r["id"]: wahrscheinlichkeiten(m, r) for r in tag}
     beine = altili_beine(tag)
     if beine and all(len(probs[r["id"]]) >= 1 for r in beine):
         b = beine[0]["b"]
+        mit_agf = all(agf_da(r) for r in beine)
+        aprobs = {r["id"]: wahrscheinlichkeiten(m, r, ALTILI_ALPHA) for r in beine} if mit_agf else probs
         for budget in ALTILI_BUDGETS:
-            k = altili_kupon([probs[r["id"]] for r in beine], birim(b), budget)
+            k = altili_kupon([aprobs[r["id"]] for r in beine], birim(b), budget)
             wetten.append({"t": "altili", "l": "tr", "d": beine[0]["d"], "b": b, "budget": budget,
-                           "legs": [r["id"] for r in beine], "nrs": [r["nr"] for r in beine], **k})
+                           "legs": [r["id"] for r in beine], "nrs": [r["nr"] for r in beine],
+                           "agf": mit_agf, "alpha": ALTILI_ALPHA if mit_agf else 100, **k})
     for r in sorted(tag, key=lambda r: r.get("nr") or 0):
         t = ikili_tipp(probs[r["id"]])
         if not t:
@@ -522,6 +546,10 @@ def live(alt: dict, tr: list[dict], de: list[dict], jetzt: dict[str, dt.datetime
             erstes = min(starts)
             if jetzt[land] > erstes - dt.timedelta(minutes=VORLAUF_MIN):
                 continue  # zu spät: das erste Rennen beginnt gleich -> diesen Tag nicht mehr nachträglich tippen
+            if land == "tr" and jetzt[land] < erstes - dt.timedelta(minutes=AGF_WARTEN_MIN):
+                beine = altili_beine(tag)
+                if beine and not all(agf_da(r) for r in beine):
+                    continue  # Altılı: auf die AGF warten (kommt am Renntag); spätestens 90 min vorher ohne AGF
             m.basis_sieg = gq.vor(d)
             neu = f(m, tag)
             if not neu:
@@ -550,6 +578,7 @@ def code_lesen() -> str:
 
 def regeln() -> dict:
     return {"birim": BIRIM_STANDARD, "birim_1tl": sorted(BIRIM), "altili_budgets": list(ALTILI_BUDGETS), "min_kupon": MIN_KUPON,
+            "altili_alpha": ALTILI_ALPHA, "agf_warten_min": AGF_WARTEN_MIN,
             "ikili_einsatz": IKILI_EINSATZ, "de_einsatz": DE_EINSATZ, "hk_einsatz": HK_EINSATZ, "vorlauf_min": VORLAUF_MIN, "live_start": LIVE_START}
 
 
