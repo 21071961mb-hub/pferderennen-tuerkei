@@ -77,7 +77,7 @@
     msg(L[5], "err"); $("go").disabled = true; return;
   }
 
-  var DATEI = "inhalt/seite.bin?v=202612200729", RUNDEN = 600000, KEY = "pr-zugang";
+  var DATEI = "inhalt/seite.bin?v=202612201803", RUNDEN = 600000, KEY = "pr-zugang";
   var laden = fetch(DATEI, { cache: "no-cache" }).then(function (r) {
     if (!r.ok) throw new Error("http " + r.status);
     return r.arrayBuffer();
