@@ -145,7 +145,7 @@ class LiveTest(unittest.TestCase):
         for r in tr:
             if r["d"] == "2026-12-20":
                 for p in r["p"]:
-                    p["agf"] = 30.0 if p["nr"] == 3 else 70.0 / (len(r["p"]) - 1)
+                    p["agf"] = 85.0 if p["nr"] == 3 else 15.0 / (len(r["p"]) - 1)
         return tr
 
     def test_auf_agf_warten(self):
@@ -165,7 +165,18 @@ class LiveTest(unittest.TestCase):
         self.assertTrue(all(w["agf"] is True and w["alpha"] == W.ALTILI_ALPHA for w in alt))
         self.assertTrue(all(w["sel"][i][0] == 3 for w in alt for i in range(6)), "AGF-Favorit steht vorn")
         ik = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "ikili"]
-        self.assertEqual(len(ik), 8, "İkili bleibt unverändert (nur Modell)")
+        self.assertEqual(len(ik), 8)
+        self.assertTrue(all(w["agf"] is True and 3 in w["tip"] for w in ik), "İkili nutzt die AGF")
+
+    def test_kleiner_kupon_nur_bei_genug_trefferchance(self):
+        tr = self.daten()
+        for r in tr:
+            if r["d"] == "2026-12-20":
+                for p in r["p"]:
+                    p["agf"] = 10.0  # völlig offene Ayaks
+        d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0)})
+        alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
+        self.assertEqual([w["budget"] for w in alt], [5000], "offener Tag: nur der große Kupon")
 
     def test_einmal_festschreiben(self):
         tr = self.mit_agf(self.daten())

@@ -57,6 +57,9 @@ BIRIM_STANDARD = 1.25
 ALTILI_BUDGETS = (1000, 5000)      # Einsatz jeweils KLEINER als dieser Betrag
 ALTILI_ALPHA = 15                   # Altılı: Anteil Modell in % (Rest AGF). Rückprüfung 721 Altılı (12/2025–12/2026):
                                     #   6/6 bei < 1.000 TL 5,4 % -> 16,9 %, bei < 5.000 TL 14,0 % -> 31,5 %
+ALTILI_MIN_TREFFER = {1000: 0.135}  # kleiner Kupon nur, wenn seine Trefferchance (mit AGF) mindestens 13,5 % ist:
+                                    #   darunter verlor er rückwirkend 80 % des Einsatzes (Test ab 09/26: 84 %), darüber 42 %
+IKILI_ALPHA = 15                    # İkili: Modell 15 % + AGF 85 %, wenn die AGF da ist (5.210 Koşular: ROI −36 % -> −27 %)
 AGF_ANTEIL = 0.8                    # AGF gilt als vorhanden, wenn mindestens 80 % der Starter jedes Ayaks eine haben
 AGF_WARTEN_MIN = 90                 # TR: bis 90 min vor dem 1. Rennen auf die AGF warten, danach ohne AGF festschreiben
 MIN_KUPON = 20.0
@@ -295,15 +298,18 @@ def tipps_tr(m: Modell, tag: list[dict]) -> list[dict]:
         aprobs = {r["id"]: wahrscheinlichkeiten(m, r, ALTILI_ALPHA) for r in beine} if mit_agf else probs
         for budget in ALTILI_BUDGETS:
             k = altili_kupon([aprobs[r["id"]] for r in beine], birim(b), budget)
+            if mit_agf and k["ph"] < ALTILI_MIN_TREFFER.get(budget, 0):
+                continue  # offener Tag: dieser Kupon wäre zu dünn -> nicht spielen
             wetten.append({"t": "altili", "l": "tr", "d": beine[0]["d"], "b": b, "budget": budget,
                            "legs": [r["id"] for r in beine], "nrs": [r["nr"] for r in beine],
                            "agf": mit_agf, "alpha": ALTILI_ALPHA if mit_agf else 100, **k})
     for r in sorted(tag, key=lambda r: r.get("nr") or 0):
-        t = ikili_tipp(probs[r["id"]])
+        mit_agf = agf_da(r)
+        t = ikili_tipp(wahrscheinlichkeiten(m, r, IKILI_ALPHA) if mit_agf else probs[r["id"]])
         if not t:
             continue
         wetten.append({"t": "ikili", "l": "tr", "d": r["d"], "b": r["b"], "rid": r["id"], "nr": r.get("nr"), "z": r.get("z"),
-                       "tip": t[0], "p": round(t[1], 4), "e": IKILI_EINSATZ, **merkmale(r)})
+                       "tip": t[0], "p": round(t[1], 4), "e": IKILI_EINSATZ, "agf": mit_agf, **merkmale(r)})
     return wetten
 
 
@@ -578,7 +584,8 @@ def code_lesen() -> str:
 
 def regeln() -> dict:
     return {"birim": BIRIM_STANDARD, "birim_1tl": sorted(BIRIM), "altili_budgets": list(ALTILI_BUDGETS), "min_kupon": MIN_KUPON,
-            "altili_alpha": ALTILI_ALPHA, "agf_warten_min": AGF_WARTEN_MIN,
+            "altili_alpha": ALTILI_ALPHA, "agf_warten_min": AGF_WARTEN_MIN, "ikili_alpha": IKILI_ALPHA,
+            "altili_min_treffer": {str(k): v for k, v in ALTILI_MIN_TREFFER.items()},
             "ikili_einsatz": IKILI_EINSATZ, "de_einsatz": DE_EINSATZ, "hk_einsatz": HK_EINSATZ, "vorlauf_min": VORLAUF_MIN, "live_start": LIVE_START}
 
 
