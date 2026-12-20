@@ -1542,6 +1542,7 @@
   zeigeRenntag();
   var h = startHash, ht = h.split("/");
   if (ht[0] === "aktuell" && ht[1] && ht[2]) AK = { b: ht[1], d: ht[2], nr: ht[3] && ht[3] !== "alle" ? +ht[3] : null, alle: ht.indexOf("alle") > 2 };
+  if (ht[0] === "otoganyan" || ht[0] === "backtest") ht[0] = "rueck"; // neuer Name des Reiters, Hash bleibt #rueck
   if (ht[0] === "stars") ht[0] = "jockeys"; // alter Reiter, jetzt unten auf der Jockeys-Seite
   if (ht[0] && document.getElementById("t-" + ht[0])) zeigeTab(ht[0]);
   }

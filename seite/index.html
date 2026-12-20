@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>Pferderennen-Statistik – Türkei</title>
+<title>Pferderennen-Statistik</title>
 <style>
   :root{--a:#1f6fd1;--b:#e8780c;--s:#2e9e4f;--u:#9a9a9a;--n:#d33c3c;--bg:#f5f6f8;--card:#fff;--line:#e2e5ea;--txt:#1d2330;--muted:#677084;--head:#14213d}
   *{box-sizing:border-box}
@@ -95,7 +95,7 @@
 <body>
 <header>
   <div id="sprachen" class="spr"></div>
-  <h1>🐎 Pferderennen-Statistik · Türkei, Deutschland &amp; Hongkong</h1>
+  <h1>🐎 Pferderennen-Statistik</h1>
   <p id="stand"></p>
   <div class="global"><label>Land <select id="gLand"><option value="">Alle Länder</option><option value="tr">🇹🇷 Türkei</option><option value="de">🇩🇪 Deutschland</option><option value="hk">🇭🇰 Hongkong</option><option disabled>── demnächst ──</option><option value="gb" disabled>🇬🇧 Großbritannien</option><option value="ie" disabled>🇮🇪 Irland</option><option value="fr" disabled>🇫🇷 Frankreich</option><option value="us" disabled>🇺🇸 USA</option><option value="jp" disabled>🇯🇵 Japan</option><option value="au" disabled>🇦🇺 Australien</option><option value="ae" disabled>🇦🇪 VAE (Dubai)</option><option value="sa" disabled>🇸🇦 Saudi-Arabien</option></select></label><label>Stadt <select id="gStadt"></select></label></div>
 </header>
@@ -110,7 +110,7 @@
 <button data-t="rang">Ranglisten</button>
   <button data-t="vater">Abstammung</button>
   <button data-t="bahnen">Bahnen</button>
-  <button data-t="rueck">Rückprüfung</button>
+  <button data-t="rueck">Otoganyan</button>
   <button data-t="hilfe">Anleitung</button>
 </nav>
 <main>
@@ -130,7 +130,7 @@
       <details id="einst">
         <summary>Modell einstellen (Gagnant-Matrix und Markt)</summary>
         <div class="sl" id="regler"></div>
-        <div class="hint">Gewichte wie in „Gagnant – Parameter“. „Modell ↔ Markt“: 100 % = nur unsere Matrix, 0 % = nur AGF bzw. Ganyan. Änderungen gelten sofort für Prognose, Kupon und Rückprüfung und bleiben auf diesem Gerät gespeichert.</div>
+        <div class="hint">Gewichte wie in „Gagnant – Parameter“. „Modell ↔ Markt“: 100 % = nur unsere Matrix, 0 % = nur AGF bzw. Ganyan. Änderungen gelten sofort für Prognose, Kupon und Otoganyan und bleiben auf diesem Gerät gespeichert.</div>
         <button class="sec" id="reset">Standardwerte</button>
       </details>
     </div>
@@ -194,6 +194,7 @@
 <section id="t-vater" class="sec-hidden"><div class="card"><div class="row" id="vFilter"></div></div><div class="card"><div class="tablewrap" id="vOut"></div></div></section>
   <section id="t-bahnen" class="sec-hidden"><div id="bOut"></div></section>
   <section id="t-rueck" class="sec-hidden">
+    <div class="card"><h2>Otoganyan</h2><p class="hint">Virtuelle Wetten und Rückrechnung</p></div>
     <div class="card" id="wkCard">
       <h2>Virtuelle Wetten (nur Spielgeld)</h2>
       <div class="row">
@@ -208,7 +209,7 @@
       <div id="wkOut"><p class="muted">Lade …</p></div>
     </div>
     <div class="card">
-      <h2>Rückprüfung: Wie oft lag das Modell richtig?</h2>
+      <h2>Rückrechnung: Wie oft lag das Modell richtig?</h2>
       <div class="row">
         <label class="f">Rennen<select id="rkArt"><option value="prog">nur mit TJK-Programm (AGF, Box, Form)</option><option value="alle">alle gelaufenen Rennen</option></select></label>
         <label class="f">Stadt<select id="rkStadt"></select></label>

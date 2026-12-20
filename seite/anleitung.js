@@ -1,7 +1,7 @@
 /* Bedienungsanleitung in drei Sprachen (wird im Reiter „Anleitung“ angezeigt). */
 window.ANLEITUNG = {
 de: `
-<h2>Bedienungsanleitung – Pferderennen-Statistik Türkei</h2>
+<h2>Bedienungsanleitung – Pferderennen-Statistik</h2>
 <p>Diese Seite sammelt die türkischen Galopprennen (TJK), rechnet für jedes Pferd eine Bewertung nach unserer <b>Gagnant-Matrix</b> und schätzt, mit welcher Chance es 1., 2., 3. … wird. Sprache oben rechts umschalten: <b>DE · TR · EN</b>.</p>
 <p class="warn">Alle Zahlen sind Schätzungen aus vergangenen Rennen. Sie sind keine Garantie und keine Wettberatung.</p>
 
@@ -51,7 +51,7 @@ de: `
 <h3>7. Bahnen</h3>
 <p>Je Bahn: Zahl der Renntage und Rennen, wie oft der Favorit gewinnt und die mittlere Siegquote. Darunter die <b>Startbox-Statistik</b>: Gewinnen innen oder außen mehr Pferde als erwartet?</p>
 
-<h3>8. Rückprüfung</h3>
+<h3>8. Otoganyan (virtuelle Wetten und Rückrechnung)</h3>
 <p>Für jedes gelaufene Rennen rechnet die Seite die Prognose nur mit dem, was vorher bekannt war, und vergleicht mit dem Ergebnis: Wie oft gewann unser Tipp 1, wie oft der Markt-Favorit, wie oft war der Sieger in unseren Top 3? Mit wenigen Rennen schwanken die Zahlen stark.</p>
 
 <p><b>Virtuelle Wetten (nur Spielgeld):</b> oben im Reiter. Türkei: 2 Altılı-Kupons (unter 1.000 / 5.000 TL) und je Koşu 1 İkili zu 100 TL; Deutschland: Zweier- und Dreierwette zu 10 €. „live“ = vor dem Rennen festgeschrieben (seit 19.12.2026, nie geändert), „rückwirkend“ = letztes Jahr nur mit Daten bis zum Vortag. Echte Quoten, Gewinn/Verlust, ROI und „Selbst verbessern“.</p>
@@ -69,7 +69,7 @@ de: `
 <li>Jockey-, Trainer- und Box-Statistiken werden mit jeder neuen Datei besser.</li></ul>
 `,
 tr: `
-<h2>Kullanım kılavuzu – Türkiye At Yarışı İstatistikleri</h2>
+<h2>Kullanım kılavuzu – At Yarışı İstatistikleri</h2>
 <p>Bu sayfa Türkiye'deki galop koşularını (TJK) toplar, her at için <b>Gagnant matrisimize</b> göre bir puan hesaplar ve atın 1., 2., 3. … olma şansını tahmin eder. Dil sağ üstten değiştirilir: <b>DE · TR · EN</b>.</p>
 <p class="warn">Tüm sayılar geçmiş koşulara dayanan tahminlerdir. Garanti değildir ve bahis tavsiyesi değildir.</p>
 
@@ -119,7 +119,7 @@ tr: `
 <h3>7. Hipodromlar</h3>
 <p>Her hipodrom için yarış günü ve koşu sayısı, favorinin ne sıklıkla kazandığı ve ortalama kazanan ganyanı. Altında <b>start kulvarı istatistiği</b>: İç veya dış kulvardan beklenenden fazla at kazanıyor mu?</p>
 
-<h3>8. Geriye dönük test</h3>
+<h3>8. Otoganyan (sanal kuponlar ve geçmiş hesap)</h3>
 <p>Sayfa her koşulmuş koşu için tahmini sadece önceden bilinenlerle hesaplar ve sonuçla karşılaştırır: 1. tahminimiz ne sıklıkla kazandı, piyasa favorisi ne sıklıkla kazandı, kazanan ilk 3 tahminimizde miydi? Koşu sayısı azken sayılar çok oynar.</p>
 
 <p><b>Sanal bahisler (sadece oyun parası):</b> sekmenin üstünde. Türkiye: 2 altılı kuponu (1.000 / 5.000 TL altı) ve her koşuya 100 TL'lik 1 İkili; Almanya: 10 €'luk Zweier- ve Dreierwette. „canlı“ = yarıştan önce sabitlendi (19.12.2026'dan beri, hiç değişmez), „geriye dönük“ = son bir yıl, sadece bir önceki güne kadarki verilerle. Gerçek oranlar, kâr/zarar, ROI ve „Kendini geliştir“.</p>
@@ -137,7 +137,7 @@ tr: `
 <li>Jokey, antrenör ve start istatistikleri her yeni dosyayla daha iyi olur.</li></ul>
 `,
 en: `
-<h2>User guide – Horse Racing Statistics Turkey</h2>
+<h2>User guide – Horse Racing Statistics</h2>
 <p>This page collects Turkish flat races (TJK), scores every horse with our <b>Gagnant matrix</b> and estimates its chance of finishing 1st, 2nd, 3rd … Switch the language at the top right: <b>DE · TR · EN</b>.</p>
 <p class="warn">All numbers are estimates based on past races. They are no guarantee and not betting advice.</p>
 
@@ -187,7 +187,7 @@ en: `
 <h3>7. Racecourses</h3>
 <p>Per course: race days and races, how often the favourite wins and the median winning odds. Below it the <b>draw statistics</b>: do more horses win from inside or outside stalls than expected?</p>
 
-<h3>8. Backtest</h3>
+<h3>8. Otoganyan (virtual bets and back-calculation)</h3>
 <p>For every race run, the page computes the forecast only from what was known beforehand and compares it with the result: how often did our pick 1 win, how often did the market favourite win, was the winner in our top 3? With few races the numbers vary a lot.</p>
 
 <p><b>Virtual bets (play money only):</b> at the top of the tab. Turkey: 2 Altılı tickets (under 1,000 / 5,000 TL) and 1 İkili of 100 TL per race; Germany: exacta and trifecta of 10 €. “live” = fixed before the race (since 19.12.2026, never changed), “backtest” = last year using only data up to the day before. Real payouts, profit/loss, ROI and “self-improvement”.</p>

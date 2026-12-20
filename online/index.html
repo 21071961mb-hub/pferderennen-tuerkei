@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<meta name="description" content="Rennen, Pferde, Jockeys und Statistiken Türkei & Deutschland – Zugang mit Code.">
+<meta name="description" content="Rennen, Pferde, Jockeys und Statistiken – Zugang mit Code.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Pferderennen-Statistik">
 <meta property="og:title" content="Pferderennen-Statistik">
-<meta property="og:description" content="Rennen, Pferde, Jockeys und Statistiken Türkei & Deutschland – Zugang mit Code.">
+<meta property="og:description" content="Rennen, Pferde, Jockeys und Statistiken – Zugang mit Code.">
 <meta property="og:url" content="https://21071961mb-hub.github.io/pferderennen-tuerkei/">
 <meta property="og:image" content="https://21071961mb-hub.github.io/pferderennen-tuerkei/app-icon/icon-512.png">
 <meta property="og:image:width" content="512">
@@ -67,6 +67,8 @@
   if (!T[lang]) lang = (navigator.language || "de").slice(0, 2).toLowerCase();
   if (!T[lang]) lang = "de";
   var L = T[lang];
+  var TITEL = { de: "Pferderennen-Statistik", tr: "At Yarışı İstatistikleri", en: "Horse Racing Statistics", fr: "Statistiques des courses hippiques", es: "Estadísticas de carreras de caballos", it: "Statistiche delle corse ippiche" };
+  document.title = TITEL[lang]; document.querySelector("h1").textContent = TITEL[lang];
   var $ = function (id) { return document.getElementById(id); };
   $("t_hint").textContent = L[0]; $("go").textContent = L[1]; $("t_merk").textContent = L[2];
   function msg(t, cls) { $("msg").textContent = t; $("msg").className = cls || ""; }
@@ -75,7 +77,7 @@
     msg(L[5], "err"); $("go").disabled = true; return;
   }
 
-  var DATEI = "inhalt/seite.bin?v=202612192138", RUNDEN = 600000, KEY = "pr-zugang";
+  var DATEI = "inhalt/seite.bin?v=202612200729", RUNDEN = 600000, KEY = "pr-zugang";
   var laden = fetch(DATEI, { cache: "no-cache" }).then(function (r) {
     if (!r.ok) throw new Error("http " + r.status);
     return r.arrayBuffer();

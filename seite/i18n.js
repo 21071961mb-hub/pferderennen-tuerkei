@@ -135,7 +135,7 @@
     ["Trainer", "Antrenör", "Trainer"],
     ["Abstammung", "Orijin", "Pedigree"],
     ["Bahnen", "Hipodromlar", "Racecourses"],
-    ["Rückprüfung", "Geriye dönük test", "Backtest"],
+    ["Rückprüfung", "Otoganyan", "Otoganyan"],
     ["Anleitung", "Kullanım kılavuzu", "User guide"],
     ["Stadt", "Şehir", "City"],
     ["Renntag", "Yarış günü", "Race day"],
@@ -144,9 +144,9 @@
     ["Plätze 1–3", "1.–3. sıra", "Places 1–3"],
     ["Plätze 1–8", "1.–8. sıra", "Places 1–8"],
     ["Modell einstellen (Gagnant-Matrix und Markt)", "Modeli ayarla (Gagnant matrisi ve piyasa)", "Adjust the model (Gagnant matrix and market)"],
-    ["Gewichte wie in „Gagnant – Parameter“. „Modell ↔ Markt“: 100 % = nur unsere Matrix, 0 % = nur AGF bzw. Ganyan. Änderungen gelten sofort für Prognose, Kupon und Rückprüfung und bleiben auf diesem Gerät gespeichert.",
-      "Ağırlıklar „Gagnant – Parameter“ notundaki gibi. „Model ↔ piyasa“: %100 = sadece matrisimiz, %0 = sadece AGF veya ganyan. Değişiklikler tahmin, kupon ve geriye dönük testte hemen geçerli olur ve bu cihazda saklanır.",
-      "Weights as in “Gagnant – Parameter”. “Model ↔ market”: 100 % = only our matrix, 0 % = only AGF or win odds. Changes apply at once to forecast, ticket and backtest and are saved on this device."],
+    ["Gewichte wie in „Gagnant – Parameter“. „Modell ↔ Markt“: 100 % = nur unsere Matrix, 0 % = nur AGF bzw. Ganyan. Änderungen gelten sofort für Prognose, Kupon und Otoganyan und bleiben auf diesem Gerät gespeichert.",
+      "Ağırlıklar „Gagnant – Parameter“ notundaki gibi. „Model ↔ piyasa“: %100 = sadece matrisimiz, %0 = sadece AGF veya ganyan. Değişiklikler tahmin, kupon ve Otoganyan'da hemen geçerli olur ve bu cihazda saklanır.",
+      "Weights as in “Gagnant – Parameter”. “Model ↔ market”: 100 % = only our matrix, 0 % = only AGF or win odds. Changes apply at once to forecast, ticket and Otoganyan and are saved on this device."],
     ["Standardwerte", "Varsayılan değerler", "Defaults"],
     ["1. Form & Formkurve", "1. Form ve form eğrisi", "1. Form & trend"],
     ["2. Startbox (Draw)", "2. Start kulvarı", "2. Draw"],
@@ -166,7 +166,7 @@
       "Her koşuda istenen kapsama sağlanana kadar kazanma şansı en yüksek atlar seçilir. İsabet şansı = kapsamaların çarpımı (sadece tahmin). Sadece alıştırma içindir, bahis tavsiyesi değildir.",
       "In each race the horses with the best win chance are taken until the chosen coverage is reached. Hit chance = product of the coverages (an estimate only). For practice only, not betting advice."],
     ["Pferd suchen", "At ara", "Search horse"],
-    ["Rückprüfung: Wie oft lag das Modell richtig?", "Geriye dönük test: Model ne sıklıkla doğru çıktı?", "Backtest: how often was the model right?"],
+    ["Rückrechnung: Wie oft lag das Modell richtig?", "Geçmiş hesap: Model ne sıklıkla doğru çıktı?", "Back-calculation: how often was the model right?"],
     ["Rennen", "Koşu", "Race"],
     ["nur mit TJK-Programm (AGF, Box, Form)", "sadece TJK programlı (AGF, start, form)", "only with TJK programme (AGF, draw, form)"],
     ["alle gelaufenen Rennen", "koşulmuş tüm koşular", "all races run"],
@@ -262,7 +262,7 @@
     // Virtuelle Wetten
     ["Virtuelle Wetten (nur Spielgeld)", "Sanal bahisler (sadece oyun parası)", "Virtual bets (play money only)"],
     ["live seit 19.12.2026 (vor dem Rennen festgeschrieben)", "canlı, 19.12.2026'dan beri (yarıştan önce sabitlendi)", "live since 19.12.2026 (fixed before the race)"],
-    ["rückwirkend (1 Jahr, nur Daten bis zum Vortag)", "geriye dönük (1 yıl, sadece bir önceki güne kadar veri)", "backtest (1 year, only data up to the day before)"],
+    ["rückwirkend (1 Jahr, nur Daten bis zum Vortag)", "geçmiş hesap (1 yıl, sadece bir önceki güne kadar veri)", "back-calculated (1 year, only data up to the day before)"],
     ["Wettart", "Bahis türü", "Bet type"],
     ["Altılı (unter 1.000 TL)", "Altılı (1.000 TL altı)", "Altılı (under 1,000 TL)"],
     ["Altılı (unter 5.000 TL)", "Altılı (5.000 TL altı)", "Altılı (under 5,000 TL)"],
@@ -272,6 +272,9 @@
     ["Hongkong: je Rennen 1 Win (Sieg) und 1 Quinella (die ersten zwei in beliebiger Reihenfolge) zu je HK$10. Auszahlungen sind die echten Toto-Dividenden von racing.hkjc.com (HKJC gibt sie je HK$10 an). Für Hongkong gibt es keine offizielle Aufschlüsselung nach Wettart; Win, Place und Quinella sind zusammen der weitaus größte Teil des Umsatzes.", "Hong Kong: her koşuda 1 Win (Ganyan) ve 1 Quinella (ilk iki at, sırası önemsiz) – her biri HK$10. Ödemeler racing.hkjc.com'un gerçek Toto ikramiyeleri (HKJC bunları HK$10 başına verir). Hong Kong için bahis türüne göre resmi bir döküm yok; Win, Place ve Quinella birlikte cironun açık ara en büyük kısmı.", "Hong Kong: per race 1 Win and 1 Quinella (first two in any order), HK$10 each. Payouts are the real tote dividends from racing.hkjc.com (HKJC quotes them per HK$10). There is no official breakdown by bet type for Hong Kong; Win, Place and Quinella together make up by far the largest share of turnover."],
     ["Win / Sieg (HK$10)", "Ganyan – Win (HK$10)", "Win (HK$10)"],
     ["Quinella (HK$10)", "İkili sırasız – Quinella (HK$10)", "Quinella (HK$10)"],
+    ["🐎 Pferderennen-Statistik", "🐎 At Yarışı İstatistikleri", "🐎 Horse Racing Statistics"],
+    ["Otoganyan", "Otoganyan", "Otoganyan"],
+    ["Virtuelle Wetten und Rückrechnung", "Sanal kuponlar ve geçmiş hesap", "Virtual bets and back-calculation"],
     ["🐎 Pferderennen-Statistik · Türkei, Deutschland & Hongkong", "🐎 At Yarışı İstatistikleri · Türkiye, Almanya ve Hong Kong", "🐎 Horse Racing Statistics · Turkey, Germany & Hong Kong"],
     ["Türkei, Deutschland und Hongkong", "Türkiye, Almanya ve Hong Kong", "Turkey, Germany and Hong Kong"],
     ["Hongkong", "Hong Kong", "Hong Kong"],
@@ -346,13 +349,13 @@
     ["1. Rennen", "1. koşu", "1st race"],
     ["Fingerabdruck", "Parmak izi", "Fingerprint"],
     ["Noch keine festgeschriebenen Live-Tipps. GitHub schreibt sie alle 3 Stunden für heute und morgen fest, spätestens 20 Minuten vor dem 1. Rennen.", "Henüz sabitlenmiş canlı tahmin yok. GitHub bunları her 3 saatte bir bugün ve yarın için, en geç 1. koşudan 20 dakika önce sabitler.", "No fixed live picks yet. GitHub fixes them every 3 hours for today and tomorrow, at the latest 20 minutes before the 1st race."],
-    ["Keine rückwirkenden Wetten geladen.", "Geriye dönük bahis yüklenmedi.", "No backtest bets loaded."],
+    ["Keine rückwirkenden Wetten geladen.", "Geçmiş hesap bahisleri yüklenmedi.", "No back-calculated bets loaded."],
     // Rückprüfung: Modell-Protokoll (seit 19.12.2026)
     ["Ergebnisse am Renntag: etwa 20–40 Minuten nach dem Start, nur endgültige", "Yarış günü sonuçlar: starttan yaklaşık 20–40 dakika sonra, sadece kesinleşmiş olanlar", "Race-day results: about 20–40 minutes after the start, final results only"],
     ["Modell-Änderungen (Protokoll)", "Model değişiklikleri (kayıt)", "Model changes (log)"],
     ["Jede Wette ist mit der Modell-Version gerechnet, die beim Festschreiben galt; „Je Wettart“ zeigt die Versionen getrennt. Rückwirkende Wetten werden immer mit dem aktuellen Modell neu gerechnet (ein Test, keine echte Vorhersage). Live-Wetten werden nie nachträglich geändert.",
-      "Her bahis, sabitlendiği anda geçerli olan model sürümüyle hesaplanır; „Bahis türüne göre“ tablosu sürümleri ayrı gösterir. Geriye dönük bahisler her zaman güncel modelle yeniden hesaplanır (bir test, gerçek tahmin değil). Canlı bahisler sonradan asla değiştirilmez.",
-      "Each bet is calculated with the model version that applied when it was fixed; “By bet type” shows the versions separately. Backtest bets are always recalculated with the current model (a test, not a real prediction). Live bets are never changed afterwards."],
+      "Her bahis, sabitlendiği anda geçerli olan model sürümüyle hesaplanır; „Bahis türüne göre“ tablosu sürümleri ayrı gösterir. Geçmiş hesap bahisleri her zaman güncel modelle yeniden hesaplanır (bir test, gerçek tahmin değil). Canlı bahisler sonradan asla değiştirilmez.",
+      "Each bet is calculated with the model version that applied when it was fixed; “By bet type” shows the versions separately. Back-calculated bets are always recalculated with the current model (a test, not a real prediction). Live bets are never changed afterwards."],
     ["Modell", "Model", "Model"],
     ["Version", "Sürüm", "Version"],
     ["gilt ab", "geçerlilik", "valid from"],
@@ -456,7 +459,7 @@
   window.WOCHENTAGE = [["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], ["Paz", "Pzt", "Sal", "Çar", "Per", "Cum", "Cmt"], ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]][idx];
   document.addEventListener("DOMContentLoaded", function () {
     document.documentElement.lang = lang;
-    if (idx) document.title = ["", "At Yarışı İstatistikleri – Türkiye", "Horse Racing Statistics – Turkey"][idx];
+    if (idx) document.title = ["", "At Yarışı İstatistikleri", "Horse Racing Statistics"][idx];
     uebersetze(document.body);
     if (idx) new MutationObserver(function (ms) {
       ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) uebersetze(n); else if (n.nodeType === 3) { var x = tr(n.data); if (x !== n.data) n.data = x; } }); });
