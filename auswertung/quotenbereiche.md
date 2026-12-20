@@ -1,6 +1,6 @@
 # Trefferquote und Rendite je Quotenbereich (Betfair-BSP, alle Länder)
 
-Stand: 2026-12-19 (automatisch erzeugt, nicht von Hand ändern)
+Stand: 2026-12-20 (automatisch erzeugt, nicht von Hand ändern)
 
 | BSP-Bereich | Starter | Sieger | Siegquote | Rendite |
 | --- | --- | --- | --- | --- |

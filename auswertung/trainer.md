@@ -1,6 +1,6 @@
 # Trainer-Rangliste
 
-Stand: 2026-12-19 (automatisch erzeugt, nicht von Hand ändern)
+Stand: 2026-12-20 (automatisch erzeugt, nicht von Hand ändern)
 
 | Name | Ritte | Siege | Siegquote | Platzquote (1–3) | Rendite |
 | --- | --- | --- | --- | --- | --- |
