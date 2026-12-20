@@ -55,13 +55,15 @@ LIVE_START = "2026-12-19"
 BIRIM = {"diyarbakir": 1.0, "elazig": 1.0, "sanliurfa": 1.0}
 BIRIM_STANDARD = 1.25
 ALTILI_BUDGETS = (1000, 5000, 7500)  # Einsatz jeweils KLEINER als dieser Betrag
-ALTILI_ALPHA = 15                   # Altılı: Anteil Modell in % (Rest AGF). Rückprüfung 721 Altılı (12/2025–12/2026):
-                                    #   6/6 bei < 1.000 TL 5,4 % -> 16,9 %, bei < 5.000 TL 14,0 % -> 31,5 %
-ALTILI_ALPHA_JE = {7500: 50}        # Außenseiter-Kupon: 50 % Modell + 50 % AGF -> Pferde, die das Modell höher sieht als die
-                                    #   Masse, kommen mit (Ø 6 Pferde unter 8 % AGF je Kupon). Rückprüfung: 6/6 30,2 %, ROI −22 %,
-                                    #   getragen von zwei Riesentreffern (Şanlıurfa 02.12.2026, Kocaeli 16.07.2026); ohne sie −66 %.
-ALTILI_MIN_TREFFER = {1000: 0.135}  # kleiner Kupon nur, wenn seine Trefferchance (mit AGF) mindestens 13,5 % ist:
-                                    #   darunter verlor er rückwirkend 80 % des Einsatzes (Test ab 09/26: 84 %), darüber 42 %
+ALTILI_ALPHA = 50                   # Altılı: Anteil Modell in % (Rest AGF), seit 20.12.2026 für alle drei Kupons gleich (Test).
+                                    #   50/50 nimmt Pferde mit, die das Modell höher sieht als die Masse (Außenseiter).
+                                    #   Rückprüfung 721 Renntage (50/50 gegenüber 15/85):
+                                    #   < 1.000 TL (mit Schwelle): −111.867 TL statt −137.366 TL
+                                    #   < 5.000 TL: −2.226.843 TL statt −1.858.104 TL, 6/6 25,1 % statt 32,2 %
+                                    #   < 7.500 TL: −1.165.573 TL, 6/6 30,2 %, getragen von Şanlıurfa 02.12.2026 und Kocaeli 16.07.2026
+ALTILI_ALPHA_JE: dict[int, int] = {}  # Ausnahmen je Budget (z. B. {5000: 15}); leer = alle Kupons gleich
+ALTILI_MIN_TREFFER = {1000: 0.10}   # kleiner Kupon nur, wenn seine Trefferchance (mit AGF, 50/50) mindestens 10 % ist (= Median):
+                                    #   schwächere Hälfte verlor rückwirkend 65 %, stärkere 33 % (Test ab 09/26: 8 %)
 IKILI_ALPHA = 15                    # İkili: Modell 15 % + AGF 85 %, wenn die AGF da ist (5.210 Koşular: ROI −36 % -> −27 %)
 AGF_ANTEIL = 0.8                    # AGF gilt als vorhanden, wenn mindestens 80 % der Starter jedes Ayaks eine haben
 AGF_WARTEN_MIN = 90                 # TR: bis 90 min vor dem 1. Rennen auf die AGF warten, danach ohne AGF festschreiben

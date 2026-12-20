@@ -163,7 +163,7 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(len(s), 1)
         alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
         self.assertTrue(all(w["agf"] is True for w in alt))
-        self.assertEqual([w["alpha"] for w in alt], [W.ALTILI_ALPHA, W.ALTILI_ALPHA, 50], "7.500er: 50 % Modell")
+        self.assertEqual([w["alpha"] for w in alt], [50, 50, 50], "alle Kupons 50 % Modell + 50 % AGF")
         self.assertTrue(all(w["e"] < w["budget"] for w in alt))
         self.assertTrue(all(w["sel"][i][0] == 3 for w in alt for i in range(6)), "AGF-Favorit steht vorn")
         ik = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "ikili"]

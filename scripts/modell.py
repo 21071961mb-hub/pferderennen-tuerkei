@@ -26,13 +26,14 @@ MODELL_VERSIONEN = [
      "grund": "Streuung tau 6 → 10, Jockey & Trainer 10 → 20: Log-Loss des Siegers in allen 4 getrennten Zeitabschnitten "
               "(bis 02/26, 03–05/26, 06–08/26, 09–12/26) besser, Tipp 1 gewinnt öfter (22,5–23,9 % → 22,9–25,1 %)"},
     {"v": "3", "ab": "2026-12-21", "cfg": dict(STANDARD),
-     "grund": "Altılı: Modell 15 % + AGF 85 % (wenn die AGF vor dem Festschreiben da ist) und genaue statt gieriger "
-              "Kupon-Aufteilung. Das Modell allein ist bei Favoriten zu sicher (sagt 54 %, gewinnt 39 %). "
+     "grund": "Altılı (alle 3 Kupons): Modell 50 % + AGF 50 % (wenn die AGF vor dem Festschreiben da ist) und genaue statt gieriger "
+              "Kupon-Aufteilung. Zuerst war 15 % Modell + 85 % AGF geplant (mehr Treffer, kleinere Auszahlungen); 50/50 ist ein "
+              "Test, der auch Außenseiter mitnimmt. Das Modell allein ist bei Favoriten zu sicher (sagt 54 %, gewinnt 39 %). "
               "Rückprüfung 721 Altılı: 6/6 bei < 1.000 TL 5,4 % → 16,9 %, bei < 5.000 TL 14,0 % → 31,5 % "
-              "(nur Test ab 09/26: 3,6 % → 13,3 % und 11,8 % → 27,7 %). Kleiner Kupon nur bei mindestens 13,5 % "
-              "Trefferchance (sonst verlor er 80 %). İkili ebenfalls 15 % Modell + 85 % AGF (ROI −36 % → −27 %). "
-              "Neu: 3. Kupon unter 7.500 TL mit 50 % Modell + 50 % AGF, damit Außenseiter mitkommen (Rückprüfung 6/6 30,2 %, "
-              "ROI −22 %, nur dank zweier Riesentreffer; ohne sie −66 %). Gewinn auf Dauer weiter negativ."},
+              "(nur Test ab 09/26: 3,6 % → 13,3 % und 11,8 % → 27,7 %). Kleiner Kupon nur bei mindestens 10 % "
+              "Trefferchance (schwächere Hälfte der Tage verlor 65 %). İkili ebenfalls 15 % Modell + 85 % AGF (ROI −36 % → −27 %). "
+              "Neu: 3. Kupon unter 7.500 TL (Rückprüfung 6/6 30,2 %, ROI −22 %, nur dank zweier Riesentreffer; ohne sie −66 %). "
+              "Gewinn auf Dauer weiter negativ."},
 ]
 
 
