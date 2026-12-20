@@ -216,6 +216,9 @@ def main() -> int:
         shutil.copy2(SEITE / "anleitung.html", ZIEL / "anleitung.html")
     if (SEITE / "anleitung-bilder").is_dir():
         shutil.copytree(SEITE / "anleitung-bilder", ZIEL / "anleitung-bilder")
+    # App-Icon, Manifest (Startbildschirm) und Vorschaubild für WhatsApp/Mail
+    if (SEITE / "app-icon").is_dir():
+        shutil.copytree(SEITE / "app-icon", ZIEL / "app-icon")
     (ZIEL / "robots.txt").write_text("User-agent: *\nDisallow: /\n")
     (ZIEL / ".nojekyll").write_text("")
     mit_prog = sum(r["prog"] for r in daten["rennen"])
