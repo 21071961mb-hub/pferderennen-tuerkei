@@ -64,7 +64,9 @@ ALTILI_ALPHA = 50                   # Altılı: Anteil Modell in % (Rest AGF), s
 ALTILI_ALPHA_JE: dict[int, int] = {}  # Ausnahmen je Budget (z. B. {5000: 15}); leer = alle Kupons gleich
 ALTILI_MIN_TREFFER = {1000: 0.10}   # kleiner Kupon nur, wenn seine Trefferchance (mit AGF, 50/50) mindestens 10 % ist (= Median):
                                     #   schwächere Hälfte verlor rückwirkend 65 %, stärkere 33 % (Test ab 09/26: 8 %)
-IKILI_ALPHA = 15                    # İkili: Modell 15 % + AGF 85 %, wenn die AGF da ist (5.210 Koşular: ROI −36 % -> −27 %)
+IKILI_ALPHA = 50                    # İkili: Modell 50 % + AGF 50 %, wenn die AGF da ist (Test, wie die Altılı-Kupons).
+                                    #   5.210 Koşular: nur Modell −35,9 %, 15/85 −26,6 %, 50/50 −27,1 % (Treffer 14,5 %, 7 Treffer ≥ 2.000 TL);
+                                    #   Test ab 09/26: 15/85 −23,0 %, 50/50 −35,3 %
 AGF_ANTEIL = 0.8                    # AGF gilt als vorhanden, wenn mindestens 80 % der Starter jedes Ayaks eine haben
 AGF_WARTEN_MIN = 90                 # TR: bis 90 min vor dem 1. Rennen auf die AGF warten, danach ohne AGF festschreiben
 MIN_KUPON = 20.0
