@@ -31,7 +31,8 @@ MODELL_VERSIONEN = [
               "Rückprüfung 721 Altılı: 6/6 bei < 1.000 TL 5,4 % → 16,9 %, bei < 5.000 TL 14,0 % → 31,5 % "
               "(nur Test ab 09/26: 3,6 % → 13,3 % und 11,8 % → 27,7 %). Kleiner Kupon nur bei mindestens 13,5 % "
               "Trefferchance (sonst verlor er 80 %). İkili ebenfalls 15 % Modell + 85 % AGF (ROI −36 % → −27 %). "
-              "Gewinn auf Dauer weiter negativ."},
+              "Neu: 3. Kupon unter 7.500 TL mit 50 % Modell + 50 % AGF, damit Außenseiter mitkommen (Rückprüfung 6/6 30,2 %, "
+              "ROI −22 %, nur dank zweier Riesentreffer; ohne sie −66 %). Gewinn auf Dauer weiter negativ."},
 ]
 
 

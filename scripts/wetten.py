@@ -5,7 +5,7 @@
                                             #   -> online/inhalt/wetten_live.bin + tipps/siegel.csv
 
 Regeln (Boylu): je Land die beliebtesten Wettarten, höchstens 2 verschiedene Wettarten je Renntag und Stadt.
-  Türkei:      6'lı Ganyan (Altılı): 2 Kupons je Renntag/Stadt auf die 1. Altılı (Einsatz < 1.000 TL und < 5.000 TL),
+  Türkei:      6'lı Ganyan (Altılı): 3 Kupons je Renntag/Stadt auf die 1. Altılı (Einsatz < 1.000, < 5.000 und < 7.500 TL),
                Birim 1,25 TL (Diyarbakır, Elazığ, Şanlıurfa 1 TL), mindestens 20 TL.
                Ab Modell v3: Altılı-Kupons mischen Modell (15 %) und AGF (85 %), sobald die AGF für alle 6 Ayaks
                da ist. AGF = Anteil der Altılı-Einsätze je Pferd; der Pool der 1. Altılı schließt mit dem Start der
@@ -54,9 +54,12 @@ SIEGEL = ROOT / "tipps" / "siegel.csv"
 LIVE_START = "2026-12-19"
 BIRIM = {"diyarbakir": 1.0, "elazig": 1.0, "sanliurfa": 1.0}
 BIRIM_STANDARD = 1.25
-ALTILI_BUDGETS = (1000, 5000)      # Einsatz jeweils KLEINER als dieser Betrag
+ALTILI_BUDGETS = (1000, 5000, 7500)  # Einsatz jeweils KLEINER als dieser Betrag
 ALTILI_ALPHA = 15                   # Altılı: Anteil Modell in % (Rest AGF). Rückprüfung 721 Altılı (12/2025–12/2026):
                                     #   6/6 bei < 1.000 TL 5,4 % -> 16,9 %, bei < 5.000 TL 14,0 % -> 31,5 %
+ALTILI_ALPHA_JE = {7500: 50}        # Außenseiter-Kupon: 50 % Modell + 50 % AGF -> Pferde, die das Modell höher sieht als die
+                                    #   Masse, kommen mit (Ø 6 Pferde unter 8 % AGF je Kupon). Rückprüfung: 6/6 30,2 %, ROI −22 %,
+                                    #   getragen von zwei Riesentreffern (Şanlıurfa 02.12.2026, Kocaeli 16.07.2026); ohne sie −66 %.
 ALTILI_MIN_TREFFER = {1000: 0.135}  # kleiner Kupon nur, wenn seine Trefferchance (mit AGF) mindestens 13,5 % ist:
                                     #   darunter verlor er rückwirkend 80 % des Einsatzes (Test ab 09/26: 84 %), darüber 42 %
 IKILI_ALPHA = 15                    # İkili: Modell 15 % + AGF 85 %, wenn die AGF da ist (5.210 Koşular: ROI −36 % -> −27 %)
@@ -297,12 +300,17 @@ def tipps_tr(m: Modell, tag: list[dict]) -> list[dict]:
         mit_agf = all(agf_da(r) for r in beine)
         aprobs = {r["id"]: wahrscheinlichkeiten(m, r, ALTILI_ALPHA) for r in beine} if mit_agf else probs
         for budget in ALTILI_BUDGETS:
-            k = altili_kupon([aprobs[r["id"]] for r in beine], birim(b), budget)
+            alpha = ALTILI_ALPHA_JE.get(budget, ALTILI_ALPHA)
+            if mit_agf and alpha != ALTILI_ALPHA:
+                kprobs = {r["id"]: wahrscheinlichkeiten(m, r, alpha) for r in beine}
+            else:
+                kprobs = aprobs
+            k = altili_kupon([kprobs[r["id"]] for r in beine], birim(b), budget)
             if mit_agf and k["ph"] < ALTILI_MIN_TREFFER.get(budget, 0):
                 continue  # offener Tag: dieser Kupon wäre zu dünn -> nicht spielen
             wetten.append({"t": "altili", "l": "tr", "d": beine[0]["d"], "b": b, "budget": budget,
                            "legs": [r["id"] for r in beine], "nrs": [r["nr"] for r in beine],
-                           "agf": mit_agf, "alpha": ALTILI_ALPHA if mit_agf else 100, **k})
+                           "agf": mit_agf, "alpha": alpha if mit_agf else 100, **k})
     for r in sorted(tag, key=lambda r: r.get("nr") or 0):
         mit_agf = agf_da(r)
         t = ikili_tipp(wahrscheinlichkeiten(m, r, IKILI_ALPHA) if mit_agf else probs[r["id"]])

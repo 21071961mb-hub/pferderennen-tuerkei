@@ -162,7 +162,9 @@ class LiveTest(unittest.TestCase):
         d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0)})
         self.assertEqual(len(s), 1)
         alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
-        self.assertTrue(all(w["agf"] is True and w["alpha"] == W.ALTILI_ALPHA for w in alt))
+        self.assertTrue(all(w["agf"] is True for w in alt))
+        self.assertEqual([w["alpha"] for w in alt], [W.ALTILI_ALPHA, W.ALTILI_ALPHA, 50], "7.500er: 50 % Modell")
+        self.assertTrue(all(w["e"] < w["budget"] for w in alt))
         self.assertTrue(all(w["sel"][i][0] == 3 for w in alt for i in range(6)), "AGF-Favorit steht vorn")
         ik = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "ikili"]
         self.assertEqual(len(ik), 8)
@@ -176,14 +178,14 @@ class LiveTest(unittest.TestCase):
                     p["agf"] = 10.0  # völlig offene Ayaks
         d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0)})
         alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
-        self.assertEqual([w["budget"] for w in alt], [5000], "offener Tag: nur der große Kupon")
+        self.assertEqual([w["budget"] for w in alt], [5000, 7500], "offener Tag: kleiner Kupon fällt weg")
 
     def test_einmal_festschreiben(self):
         tr = self.mit_agf(self.daten())
         d1, s1 = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0), "de": dt.datetime(2026, 12, 19, 20, 0)})
         self.assertEqual(len(s1), 1)
         v = d1["tage"]["tr|2026-12-20|izmir"]
-        self.assertEqual(len([w for w in v["wetten"] if w["t"] == "altili"]), 2)
+        self.assertEqual([w["budget"] for w in v["wetten"] if w["t"] == "altili"], [1000, 5000, 7500])
         self.assertEqual(len([w for w in v["wetten"] if w["t"] == "ikili"]), 8)
         self.assertEqual(v["hash"], W.tipp_hash(v["wetten"]))
         # Ergebnis kommt -> Tipps bleiben gleich, nur Auswertung kommt dazu

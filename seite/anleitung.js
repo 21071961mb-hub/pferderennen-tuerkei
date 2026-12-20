@@ -54,7 +54,7 @@ de: `
 <h3>8. Otoganyan (virtuelle Wetten und Rückrechnung)</h3>
 <p>Für jedes gelaufene Rennen rechnet die Seite die Prognose nur mit dem, was vorher bekannt war, und vergleicht mit dem Ergebnis: Wie oft gewann unser Tipp 1, wie oft der Markt-Favorit, wie oft war der Sieger in unseren Top 3? Mit wenigen Rennen schwanken die Zahlen stark.</p>
 
-<p><b>Virtuelle Wetten (nur Spielgeld):</b> oben im Reiter. Türkei: 2 Altılı-Kupons (unter 1.000 / 5.000 TL) und je Koşu 1 İkili zu 100 TL; Deutschland: Zweier- und Dreierwette zu 10 €. „live“ = vor dem Rennen festgeschrieben (seit 19.12.2026, nie geändert), „rückwirkend“ = letztes Jahr nur mit Daten bis zum Vortag. Echte Quoten, Gewinn/Verlust, ROI und „Selbst verbessern“.</p>
+<p><b>Virtuelle Wetten (nur Spielgeld):</b> oben im Reiter. Türkei: 3 Altılı-Kupons (unter 1.000 / 5.000 / 7.500 TL) und je Koşu 1 İkili zu 100 TL; Deutschland: Zweier- und Dreierwette zu 10 €. „live“ = vor dem Rennen festgeschrieben (seit 19.12.2026, nie geändert), „rückwirkend“ = letztes Jahr nur mit Daten bis zum Vortag. Echte Quoten, Gewinn/Verlust, ROI und „Selbst verbessern“.</p>
 
 <h3>9. Neue Rennen auf die Seite bringen (für Boylu)</h3>
 <p>Die türkischen Rennen kommen jetzt <b>automatisch alle 3 Stunden</b> von yenibeygir.com – du musst nichts tun. Die TJK-Dateien sind nur noch zusätzlich (mehr Details wie AGF und Bestzeit). tjk.org selbst wird nie automatisch abgerufen. Wenn du TJK-Dateien einlesen willst:</p>
@@ -122,7 +122,7 @@ tr: `
 <h3>8. Otoganyan (sanal kuponlar ve geçmiş hesap)</h3>
 <p>Sayfa her koşulmuş koşu için tahmini sadece önceden bilinenlerle hesaplar ve sonuçla karşılaştırır: 1. tahminimiz ne sıklıkla kazandı, piyasa favorisi ne sıklıkla kazandı, kazanan ilk 3 tahminimizde miydi? Koşu sayısı azken sayılar çok oynar.</p>
 
-<p><b>Sanal bahisler (sadece oyun parası):</b> sekmenin üstünde. Türkiye: 2 altılı kuponu (1.000 / 5.000 TL altı) ve her koşuya 100 TL'lik 1 İkili; Almanya: 10 €'luk Zweier- ve Dreierwette. „canlı“ = yarıştan önce sabitlendi (19.12.2026'dan beri, hiç değişmez), „geriye dönük“ = son bir yıl, sadece bir önceki güne kadarki verilerle. Gerçek oranlar, kâr/zarar, ROI ve „Kendini geliştir“.</p>
+<p><b>Sanal bahisler (sadece oyun parası):</b> sekmenin üstünde. Türkiye: 3 altılı kuponu (1.000 / 5.000 / 7.500 TL altı) ve her koşuya 100 TL'lik 1 İkili; Almanya: 10 €'luk Zweier- ve Dreierwette. „canlı“ = yarıştan önce sabitlendi (19.12.2026'dan beri, hiç değişmez), „geriye dönük“ = son bir yıl, sadece bir önceki güne kadarki verilerle. Gerçek oranlar, kâr/zarar, ROI ve „Kendini geliştir“.</p>
 
 <h3>9. Yeni koşuları sayfaya eklemek (Boylu için)</h3>
 <p>Türkiye koşuları artık <b>her 3 saatte bir otomatik</b> olarak yenibeygir.com'dan geliyor – bir şey yapman gerekmiyor. TJK dosyaları sadece ek bilgi içindir (AGF, en iyi derece gibi). tjk.org'a asla otomatik bağlanılmaz. TJK dosyalarını yüklemek istersen:</p>
@@ -190,7 +190,7 @@ en: `
 <h3>8. Otoganyan (virtual bets and back-calculation)</h3>
 <p>For every race run, the page computes the forecast only from what was known beforehand and compares it with the result: how often did our pick 1 win, how often did the market favourite win, was the winner in our top 3? With few races the numbers vary a lot.</p>
 
-<p><b>Virtual bets (play money only):</b> at the top of the tab. Turkey: 2 Altılı tickets (under 1,000 / 5,000 TL) and 1 İkili of 100 TL per race; Germany: exacta and trifecta of 10 €. “live” = fixed before the race (since 19.12.2026, never changed), “backtest” = last year using only data up to the day before. Real payouts, profit/loss, ROI and “self-improvement”.</p>
+<p><b>Virtual bets (play money only):</b> at the top of the tab. Turkey: 3 Altılı tickets (under 1,000 / 5,000 / 7,500 TL) and 1 İkili of 100 TL per race; Germany: exacta and trifecta of 10 €. “live” = fixed before the race (since 19.12.2026, never changed), “backtest” = last year using only data up to the day before. Real payouts, profit/loss, ROI and “self-improvement”.</p>
 
 <h3>9. Adding new races (for Boylu)</h3>
 <p>Turkish races now arrive <b>automatically every 3 hours</b> from yenibeygir.com – nothing to do. TJK files are only extra (more details such as AGF and best time). tjk.org itself is never fetched automatically. If you want to load TJK files:</p>
