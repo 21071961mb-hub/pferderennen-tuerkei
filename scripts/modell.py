@@ -18,13 +18,18 @@ STANDARD = {"wForm": 25, "wBox": 20, "wSpeed": 20, "wBoden": 15, "wPers": 20, "w
 
 # Protokoll der Modell-Änderungen (gleich in seite/app.js MODELLE). Jede Wette trägt "mv" = Version, mit der sie
 # gerechnet wurde; die Rückprüfung zeigt die Versionen getrennt.
-MODELL_VERSION = "2"
+MODELL_VERSION = "3"
 MODELL_VERSIONEN = [
     {"v": "1", "ab": "2026-12-18", "cfg": {"wForm": 25, "wBox": 20, "wSpeed": 20, "wBoden": 15, "wPers": 10, "wGew": 10, "alpha": 50, "tau": 6},
      "grund": "Ausgangsmodell"},
     {"v": "2", "ab": "2026-12-19", "cfg": dict(STANDARD),
      "grund": "Streuung tau 6 → 10, Jockey & Trainer 10 → 20: Log-Loss des Siegers in allen 4 getrennten Zeitabschnitten "
               "(bis 02/26, 03–05/26, 06–08/26, 09–12/26) besser, Tipp 1 gewinnt öfter (22,5–23,9 % → 22,9–25,1 %)"},
+    {"v": "3", "ab": "2026-12-21", "cfg": dict(STANDARD),
+     "grund": "Altılı: Modell 15 % + AGF 85 % (wenn die AGF vor dem Festschreiben da ist) und genaue statt gieriger "
+              "Kupon-Aufteilung. Das Modell allein ist bei Favoriten zu sicher (sagt 54 %, gewinnt 39 %). "
+              "Rückprüfung 721 Altılı: 6/6 bei < 1.000 TL 5,4 % → 16,9 %, bei < 5.000 TL 14,0 % → 31,5 % "
+              "(nur Test ab 09/26: 3,6 % → 13,3 % und 11,8 % → 27,7 %). Gewinn auf Dauer weiter negativ."},
 ]
 
 

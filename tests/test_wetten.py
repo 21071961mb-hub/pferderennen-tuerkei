@@ -49,6 +49,21 @@ class KuponTest(unittest.TestCase):
         self.assertLess(k5["e"], 5000)
         self.assertGreater(k5["ph"], k["ph"])
 
+    def test_genau_besser_als_gierig(self):
+        # Genaue Aufteilung: höchste Trefferchance unter dem Budget (Vergleich mit allen Aufteilungen)
+        import itertools, math
+        random.seed(3)
+        for _ in range(5):
+            beine = []
+            for _ in range(6):
+                q = sorted((random.random() ** 2 for _ in range(random.randint(5, 9))), reverse=True)
+                beine.append([(i + 1, x / sum(q)) for i, x in enumerate(q)])
+            k = W.altili_kupon(beine, 1.25, 1000)
+            kum = [[sum(x[1] for x in b[:n]) for n in range(len(b) + 1)] for b in beine]
+            besser = max(math.prod(kum[i][n] for i, n in enumerate(t)) for t in itertools.product(*[range(1, len(b) + 1) for b in beine])
+                         if 1.25 * math.prod(t) < 1000)
+            self.assertAlmostEqual(k["ph"], round(besser, 6), places=6)
+
     def test_birim_1tl(self):
         self.assertEqual(W.birim("sanliurfa"), 1.0)
         self.assertEqual(W.birim("istanbul"), 1.25)
@@ -126,8 +141,34 @@ class LiveTest(unittest.TestCase):
         tag = [rennen(f"TR-izmir-2026-12-20-{nr}", "2026-12-20", "izmir", nr, f"{13 + nr}:30", feld(10)) for nr in range(1, 9)]
         return alt + tag
 
-    def test_einmal_festschreiben(self):
+    def mit_agf(self, tr):
+        for r in tr:
+            if r["d"] == "2026-12-20":
+                for p in r["p"]:
+                    p["agf"] = 30.0 if p["nr"] == 3 else 70.0 / (len(r["p"]) - 1)
+        return tr
+
+    def test_auf_agf_warten(self):
         tr = self.daten()
+        _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0)})
+        self.assertEqual(s, [], "Vortag ohne AGF: noch warten")
+        d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 20, 13, 50)})
+        self.assertEqual(len(s), 1, "40 min vor dem 1. Rennen: ohne AGF festschreiben")
+        alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
+        self.assertTrue(all(w["agf"] is False and w["alpha"] == 100 for w in alt))
+
+    def test_altili_mit_agf(self):
+        tr = self.mit_agf(self.daten())
+        d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0)})
+        self.assertEqual(len(s), 1)
+        alt = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "altili"]
+        self.assertTrue(all(w["agf"] is True and w["alpha"] == W.ALTILI_ALPHA for w in alt))
+        self.assertTrue(all(w["sel"][i][0] == 3 for w in alt for i in range(6)), "AGF-Favorit steht vorn")
+        ik = [w for w in d["tage"]["tr|2026-12-20|izmir"]["wetten"] if w["t"] == "ikili"]
+        self.assertEqual(len(ik), 8, "İkili bleibt unverändert (nur Modell)")
+
+    def test_einmal_festschreiben(self):
+        tr = self.mit_agf(self.daten())
         d1, s1 = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 19, 22, 0), "de": dt.datetime(2026, 12, 19, 20, 0)})
         self.assertEqual(len(s1), 1)
         v = d1["tage"]["tr|2026-12-20|izmir"]
