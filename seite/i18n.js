@@ -269,7 +269,7 @@
     ["Wettart", "Bahis türü", "Bet type"],
     ["Altılı (unter 1.000 TL)", "Altılı (1.000 TL altı)", "Altılı (under 1,000 TL)"],
     ["Altılı (unter 5.000 TL)", "Altılı (5.000 TL altı)", "Altılı (under 5,000 TL)"],
-    ["Altılı (unter 7.500 TL)", "Altılı (7.500 TL altı)", "Altılı (under 7,500 TL)"],
+    ["7500", "7500", "7500"],
     ["İkili (100 TL)", "İkili (100 TL)", "İkili / quinella (100 TL)"],
     ["Zweierwette (10 €)", "İkili sıralı – Zweierwette (10 €)", "Exacta – Zweierwette (10 €)"],
     ["Dreierwette (10 €)", "Üçlü sıralı – Dreierwette (10 €)", "Trifecta – Dreierwette (10 €)"],

@@ -966,7 +966,7 @@
   // Daten: inhalt/wetten_rueck.bin (rückwirkend, einmal gerechnet) und inhalt/wetten_live.bin (GitHub schreibt Tipps
   // vor dem Rennen fest und wertet aus, scripts/wetten.py). Die Seite rechnet hier nur Summen.
   var WET = { r: window.WETTEN_RUECK || null, l: window.WETTEN_LIVE || null, geladen: false };
-  var WART = { altili1000: "Altılı (unter 1.000 TL)", altili5000: "Altılı (unter 5.000 TL)", altili7500: "Altılı (unter 7.500 TL)", ikili: "İkili (100 TL)", zweier: "Zweierwette (10 €)", dreier: "Dreierwette (10 €)", sieg: "Win / Sieg (HK$10)", quinella: "Quinella (HK$10)" };
+  var WART = { altili1000: "Altılı (unter 1.000 TL)", altili5000: "Altılı (unter 5.000 TL)", altili7500: "7500", ikili: "İkili (100 TL)", zweier: "Zweierwette (10 €)", dreier: "Dreierwette (10 €)", sieg: "Win / Sieg (HK$10)", quinella: "Quinella (HK$10)" };
   function wArt(w) { return w.t === "altili" ? "altili" + w.budget : w.t; }
   function wettenLaden(fertig) {
     if (WET.geladen) { fertig(); return; }
