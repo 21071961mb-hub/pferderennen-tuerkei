@@ -202,6 +202,33 @@ class LiveTest(unittest.TestCase):
         self.assertEqual(W.tipp_hash(v2["wetten"]), v["hash"])
         self.assertTrue(all(w["st"] != "offen" for w in v2["wetten"] if w["t"] == "ikili"))
 
+    def test_fenster_2h_ab_22_12(self):
+        """Ab 22.12.2026: frühestens 2 h vor dem 1. Rennen der Stadt festschreiben (nicht mehr am Vortag)."""
+        tr = self.mit_agf(self.daten())
+        for r in tr:  # gleicher Tag, aber am 22.12. (1. Rennen 14:30)
+            if r["d"] == "2026-12-20":
+                r["d"] = "2026-12-22"; r["id"] = r["id"].replace("2026-12-20", "2026-12-22")
+        _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 21, 22, 0)})
+        self.assertEqual(s, [], "Vortag: noch nicht")
+        _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 22, 12, 29)})
+        self.assertEqual(s, [], "2 h 1 min vorher: noch nicht")
+        self.assertEqual(W.faellige({}, tr, [], [], {"tr": dt.datetime(2026, 12, 22, 12, 29)}), [])
+        self.assertEqual(W.faellige({}, tr, [], [], {"tr": dt.datetime(2026, 12, 22, 12, 30)}), ["tr|2026-12-22|izmir"])
+        d, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 22, 12, 30)})
+        self.assertEqual(len(s), 1, "genau 2 h vorher: festschreiben")
+        self.assertEqual(W.faellige(d, tr, [], [], {"tr": dt.datetime(2026, 12, 22, 12, 45)}), [], "schon festgeschrieben")
+        self.assertEqual(W.faellige({}, tr, [], [], {"tr": dt.datetime(2026, 12, 22, 14, 15)}), [], "zu spät")
+
+    def test_fenster_2h_ohne_agf(self):
+        tr = self.daten()
+        for r in tr:
+            if r["d"] == "2026-12-20":
+                r["d"] = "2026-12-22"; r["id"] = r["id"].replace("2026-12-20", "2026-12-22")
+        _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 22, 12, 40)})
+        self.assertEqual(s, [], "1 h 50 min vorher ohne AGF: noch auf die AGF warten")
+        _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 22, 13, 5)})
+        self.assertEqual(len(s), 1, "85 min vorher: ohne AGF festschreiben")
+
     def test_zu_spaet_und_zu_frueh(self):
         tr = self.daten()
         _, s = W.live({}, tr, [], {"tr": dt.datetime(2026, 12, 20, 14, 15), "de": dt.datetime(2026, 12, 20, 12, 0)})

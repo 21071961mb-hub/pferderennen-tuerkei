@@ -1,12 +1,14 @@
 """Ergebnisse während des Renntags (GitHub Actions, etwa alle 15 Minuten).
 
-  python scripts/live.py modus --ereignis schedule     # entscheidet: voll | live | nichts (-> GITHUB_OUTPUT)
+  python scripts/live.py modus --ereignis schedule     # entscheidet: voll | tipps | live | nichts (-> GITHUB_OUTPUT)
   SEITEN_CODE=... python scripts/live.py ergebnisse     # nur die gerade gelaufenen Rennen nachsehen
 
 Ablauf in .github/workflows/aktuell.yml:
   voll   = der bisherige große Lauf (Programm, Ergebnisse der letzten Tage), höchstens alle ~3 Stunden
   live   = an einem Renntag wartet ein Rennen, dessen Start ≥ 20 Minuten vorbei ist, noch auf sein Ergebnis:
            nur die Ergebnisseite dieser Bahn (yenibeygir.com) bzw. dieses Rennens (deutscher-galopp.de) laden
+  tipps  = ein Renntag liegt im Festschreib-Fenster (2 h bis 20 min vor seinem 1. Rennen) und hat noch keine Tipps:
+           nur das Land dieses Renntags neu laden (aktuelle AGF), Tipps festschreiben, veröffentlichen
   nichts = kein Rennen wartet -> sofort fertig, kein Commit, keine Veröffentlichung
 
 Übernommen werden nur endgültige Ergebnisse (Türkei: Ganyan-Ausschüttung steht da; Deutschland: „Status: Ergebnis“).
@@ -74,17 +76,20 @@ def offene(tr: dict, de: dict, j_tr: dt.datetime, j_de: dt.datetime) -> tuple[li
             [r for r in de.get("rennen", []) if de_aktuell.ist_offen(r, j_de)])
 
 
-def modus_bestimmen(ereignis: str, wunsch: str, lauf: dict, jetzt_utc: dt.datetime, n_offen: int) -> tuple[str, str]:
+def modus_bestimmen(ereignis: str, wunsch: str, lauf: dict, jetzt_utc: dt.datetime, n_offen: int, n_faellig: int = 0) -> tuple[str, str]:
     """(modus, grund). Von Hand gestartet -> wie gewünscht (Standard voll). Geplant -> voll, wenn der letzte
-    volle Lauf ≥ 2 h 45 min her ist (oder unbekannt), sonst live, wenn ein Rennen wartet, sonst nichts."""
+    volle Lauf ≥ 2 h 45 min her ist (oder unbekannt), sonst tipps, wenn ein Renntag im Festschreib-Fenster
+    (2 h bis 20 min vor dem 1. Rennen) noch keine Tipps hat, sonst live, wenn ein Rennen wartet, sonst nichts."""
     if ereignis != "schedule":
-        return (wunsch if wunsch in ("voll", "live") else "voll"), "von Hand gestartet"
+        return (wunsch if wunsch in ("voll", "live", "tipps") else "voll"), "von Hand gestartet"
     try:
         letzter = dt.datetime.strptime(lauf.get("voll", ""), "%Y-%m-%d %H:%M UTC")
     except ValueError:
         letzter = None
     if letzter is None or jetzt_utc - letzter >= VOLL_ABSTAND:
         return "voll", f"letzter voller Lauf: {lauf.get('voll') or 'unbekannt'}"
+    if n_faellig:
+        return "tipps", f"{n_faellig} Renntag(e) jetzt festschreiben (2 h vor dem 1. Rennen)"
     if n_offen:
         return "live", f"{n_offen} Rennen warten auf ihr Ergebnis"
     return "nichts", "kein Rennen wartet auf ein Ergebnis"
@@ -147,7 +152,7 @@ def cmd_modus(a) -> int:
     code = os.environ.get("SEITEN_CODE", "")
     tr, de = _laden(TR_BIN, code), _laden(DE_BIN, code)
     o_tr, o_de = offene(tr, de, jetzt_in("Europe/Istanbul"), jetzt_in("Europe/Berlin"))
-    modus, grund = modus_bestimmen(a.ereignis, a.wunsch, lauf_lesen(), utc_jetzt(), len(o_tr) + len(o_de))
+    modus, grund = modus_bestimmen(a.ereignis, a.wunsch, lauf_lesen(), utc_jetzt(), len(o_tr) + len(o_de), a.faellig)
     print(f"Modus: {modus} ({grund}); wartend: Türkei {len(o_tr)}, Deutschland {len(o_de)}")
     for r in o_tr + o_de:
         print("  wartet:", r.get("bn") or r.get("bahn"), "R" + str(r.get("nr")), r.get("z"))
@@ -203,6 +208,7 @@ def main() -> int:
     m = sub.add_parser("modus")
     m.add_argument("--ereignis", default="schedule")
     m.add_argument("--wunsch", default="")
+    m.add_argument("--faellig", type=int, default=0, help="Renntage im Festschreib-Fenster (wetten.py faellig)")
     sub.add_parser("ergebnisse")
     sub.add_parser("voll-gelaufen")
     sub.add_parser("tagesplan")

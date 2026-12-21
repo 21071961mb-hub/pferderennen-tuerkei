@@ -2,6 +2,7 @@
 
   python scripts/wetten.py rueck            # rückwirkend über das ganze Archiv -> online/inhalt/wetten_rueck.bin
   python scripts/wetten.py live             # neue Tipps VOR dem Rennen festschreiben + Ergebnisse auswerten
+  python scripts/wetten.py faellig --bin    # welche Renntage liegen gerade im Festschreib-Fenster? (-> GITHUB_OUTPUT)
                                             #   -> online/inhalt/wetten_live.bin + tipps/siegel.csv
 
 Regeln (Boylu): je Land die beliebtesten Wettarten, höchstens 2 verschiedene Wettarten je Renntag und Stadt.
@@ -22,6 +23,8 @@ Ehrlichkeit:
     fast gleich, aber nicht genau) – die Rückprüfung der Altılı ist dadurch etwas zu optimistisch.
   - Auszahlungen sind die echten: TR von yenibeygir.com (6'lı je Kolon = Tevzi/bilen, İkili je 1 TL),
     DE "Quoten zu 1 €" von deutscher-galopp.de, HK Toto-Dividenden von racing.hkjc.com (je HK$1 umgerechnet). Fehlt eine Quote, zählt nur Treffer/kein Treffer, nie ein Betrag.
+  - Festschreiben (ab 22.12.2026): je Stadt frühestens 2 h und spätestens 20 min vor ihrem 1. Rennen, für alle Länder und
+    Wettarten. Türkei: zwischen 2 h und 90 min vorher wird noch auf die AGF gewartet.
   - Live-Tipps werden einmal festgeschrieben und nie geändert; tipps/siegel.csv (öffentlich, bei GitHub mit
     Zeitstempel) enthält je Renntag den SHA-256 der Tipps. tjk.org wird nie abgerufen.
 """
@@ -74,6 +77,9 @@ IKILI_EINSATZ = 100
 DE_EINSATZ = 10
 HK_EINSATZ = 10
 VORLAUF_MIN = 20                    # Tipps spätestens 20 min vor dem 1. Rennen des Tages festschreiben
+FENSTER_MIN = 120                   # ab 22.12.2026: Tipps frühestens 2 h vor dem 1. Rennen der Stadt festschreiben (alle Länder,
+                                    #   alle Wettarten) -> aktuelle AGF, Startboxen und Nichtstarter sind dann bekannt.
+FENSTER_AB = "2026-12-22"           # Renntage davor: alte Regel (ab dem Vortag), schon Festgeschriebenes bleibt unverändert
 ZONE = {"tr": "Europe/Istanbul", "de": "Europe/Berlin", "hk": "Asia/Hong_Kong"}
 VERSION = 1
 
@@ -534,6 +540,40 @@ def start_dt(r: dict, land: str) -> dt.datetime | None:
     return dt.datetime.combine(dt.date.fromisoformat(r["d"]), dt.time(hh, mm))
 
 
+def erstes_rennen(tag: list[dict], land: str) -> dt.datetime | None:
+    """Start des 1. Rennens (Ortszeit) eines noch nicht gelaufenen Renntags, sonst None."""
+    starts = [s for s in (start_dt(r, land) for r in tag) if s]
+    if not starts or any(r.get("erg") for r in tag):
+        return None
+    return min(starts)
+
+
+def im_fenster(d: str, erstes: dt.datetime, jetzt: dt.datetime) -> bool:
+    """Darf jetzt festgeschrieben werden? Nie später als VORLAUF_MIN vor dem 1. Rennen;
+    ab FENSTER_AB außerdem nicht früher als FENSTER_MIN vorher."""
+    if jetzt > erstes - dt.timedelta(minutes=VORLAUF_MIN):
+        return False  # zu spät: das erste Rennen beginnt gleich -> diesen Tag nicht mehr nachträglich tippen
+    if d >= FENSTER_AB and jetzt < erstes - dt.timedelta(minutes=FENSTER_MIN):
+        return False  # zu früh: erst 2 h vorher
+    return True
+
+
+def faellige(alt: dict, tr: list[dict], de: list[dict], hk: list[dict], jetzt: dict[str, dt.datetime] | None = None) -> list[str]:
+    """Renntage (land|datum|bahn), die gerade im Festschreib-Fenster liegen und noch keine Tipps haben."""
+    jetzt = jetzt or {l: jetzt_in(z) for l, z in ZONE.items()}
+    tage = alt.get("tage", {})
+    out = []
+    for land, rennen in (("tr", tr), ("de", de), ("hk", hk)):
+        for (d, b), tag in sorted(gruppen(rennen).items()):
+            key = f"{land}|{d}|{b}"
+            if key in tage or d < max(LIVE_START, FENSTER_AB) or d != jetzt[land].date().isoformat():
+                continue
+            erstes = erstes_rennen(tag, land)
+            if erstes is not None and im_fenster(d, erstes, jetzt[land]):
+                out.append(key)
+    return out
+
+
 def tipp_hash(wetten: list[dict]) -> str:
     kern = [{k: w[k] for k in ("t", "d", "b", "rid", "legs", "budget", "tip", "sel", "e", "misli") if k in w} for w in wetten]
     return hashlib.sha256(json.dumps(kern, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
@@ -558,12 +598,9 @@ def live(alt: dict, tr: list[dict], de: list[dict], jetzt: dict[str, dt.datetime
             tag_d = dt.date.fromisoformat(d)
             if not (heute <= tag_d <= heute + dt.timedelta(days=1)):
                 continue  # erst am Vortag oder am Renntag festschreiben (dann stehen Startboxen und Nichtstarter fest)
-            starts = [s for s in (start_dt(r, land) for r in tag) if s]
-            if not starts or any(r.get("erg") for r in tag):
+            erstes = erstes_rennen(tag, land)
+            if erstes is None or not im_fenster(d, erstes, jetzt[land]):
                 continue
-            erstes = min(starts)
-            if jetzt[land] > erstes - dt.timedelta(minutes=VORLAUF_MIN):
-                continue  # zu spät: das erste Rennen beginnt gleich -> diesen Tag nicht mehr nachträglich tippen
             if land == "tr" and jetzt[land] < erstes - dt.timedelta(minutes=AGF_WARTEN_MIN):
                 beine = altili_beine(tag)
                 if beine and not all(agf_da(r) for r in beine):
@@ -598,12 +635,12 @@ def regeln() -> dict:
     return {"birim": BIRIM_STANDARD, "birim_1tl": sorted(BIRIM), "altili_budgets": list(ALTILI_BUDGETS), "min_kupon": MIN_KUPON,
             "altili_alpha": ALTILI_ALPHA, "agf_warten_min": AGF_WARTEN_MIN, "ikili_alpha": IKILI_ALPHA,
             "altili_min_treffer": {str(k): v for k, v in ALTILI_MIN_TREFFER.items()},
-            "ikili_einsatz": IKILI_EINSATZ, "de_einsatz": DE_EINSATZ, "hk_einsatz": HK_EINSATZ, "vorlauf_min": VORLAUF_MIN, "live_start": LIVE_START}
+            "ikili_einsatz": IKILI_EINSATZ, "de_einsatz": DE_EINSATZ, "hk_einsatz": HK_EINSATZ, "vorlauf_min": VORLAUF_MIN, "fenster_min": FENSTER_MIN, "fenster_ab": FENSTER_AB, "live_start": LIVE_START}
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("was", choices=["rueck", "live"])
+    ap.add_argument("was", choices=["rueck", "live", "faellig"])
     ap.add_argument("--bin", action="store_true", help="Daten aus den verschlüsselten Dateien lesen (GitHub Actions)")
     ap.add_argument("--ohne-verbessern", action="store_true")
     a = ap.parse_args()
@@ -630,6 +667,14 @@ def main() -> int:
         alt = json.loads(entschluesseln(LIVE_BIN.read_bytes(), code))
     elif LIVE_JSON.exists():
         alt = json.loads(LIVE_JSON.read_text(encoding="utf-8"))
+    if a.was == "faellig":
+        f = faellige(alt, tr, de, hk)
+        laender = sorted({k.split("|")[0] for k in f})
+        print(f"Festschreiben fällig: {len(f)}", *f)
+        if os.environ.get("GITHUB_OUTPUT"):
+            with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+                fh.write(f"faellig={len(f)}\nlaender={','.join(laender)}\n")
+        return 0
     daten, siegel = live(alt, tr, de, hk=hk)
     daten["regeln"] = regeln()
     daten["modelle"] = MODELL_VERSIONEN

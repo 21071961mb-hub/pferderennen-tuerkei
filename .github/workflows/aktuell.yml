@@ -12,6 +12,9 @@
 #            sobald der letzte volle Lauf 2 h 45 min her ist)
 #   live   – tagsüber 09–21 UTC (= 12–00 Uhr Türkei, 10–22 Uhr Deutschland) alle 15 Minuten: nur wenn ein heutiges Rennen
 #            seit ≥ 20 Minuten gestartet ist und noch kein Ergebnis hat -> nur diese Ergebnisseite laden
+#   tipps  – ein Renntag (Stadt) liegt im Festschreib-Fenster: 2 h bis 20 min vor seinem 1. Rennen, noch keine Tipps
+#            -> nur das Land dieses Renntags neu laden (aktuelle AGF/Nichtstarter), Tipps festschreiben, veröffentlichen
+#            (seit 22.12.2026, alle Länder und Wettarten; vorher wurde schon am Vortag festgeschrieben)
 #   nichts – sonst (Tage ohne Rennen): sofort fertig, kein Commit, keine Veröffentlichung
 # Übernommen werden nur endgültige Ergebnisse. Festgeschriebene Tipps werden nie geändert.
 # Alle Läufe (auch tuerkei.yml) stehen in derselben Warteschlange "pages" -> nie zwei gleichzeitig, keine Git-Konflikte.
@@ -20,14 +23,14 @@ name: Aktuelle Rennen
 
 on:
   schedule:
-    - cron: "23 0,3,6 * * *"
-    - cron: "8,23,38,53 9-21 * * *"
+    - cron: "23 0 * * *"
+    - cron: "8,23,38,53 1-21 * * *"     # 01–08 UTC: Festschreib-Fenster für Hongkong (12:30 HKT) und Deutschland (vormittags)
   workflow_dispatch:
     inputs:
       modus:
-        description: "voll = alles neu holen, live = nur wartende Ergebnisse von heute"
+        description: "voll = alles neu holen, live = nur wartende Ergebnisse von heute, tipps = fällige Renntage festschreiben"
         type: choice
-        options: [voll, live]
+        options: [voll, live, tipps]
         default: voll
 
 permissions:
@@ -61,20 +64,25 @@ jobs:
       - name: Werkzeuge
         if: steps.code.outputs.ok == '1'
         run: pip install --quiet requests beautifulsoup4 cryptography
-      - name: Was ist zu tun? (voll / live / nichts)
+      - name: Festschreiben fällig? (2 h bis 20 min vor dem 1. Rennen einer Stadt)
+        id: faellig
+        if: steps.code.outputs.ok == '1'
+        continue-on-error: true
+        run: python scripts/wetten.py faellig --bin
+      - name: Was ist zu tun? (voll / tipps / live / nichts)
         id: modus
         if: steps.code.outputs.ok == '1'
-        run: python scripts/live.py modus --ereignis "${{ github.event_name }}" --wunsch "${{ inputs.modus }}"
+        run: python scripts/live.py modus --ereignis "${{ github.event_name }}" --wunsch "${{ inputs.modus }}" --faellig "${{ steps.faellig.outputs.faellig || 0 }}"
       - name: Türkei holen
-        if: steps.modus.outputs.modus == 'voll'
+        if: steps.modus.outputs.modus == 'voll' || (steps.modus.outputs.modus == 'tipps' && (contains(steps.faellig.outputs.laender, 'tr') || (github.event_name != 'schedule' && steps.faellig.outputs.laender == '')))
         continue-on-error: true
         run: python scripts/tr_aktuell.py --bin online/inhalt/tr.bin
       - name: Deutschland holen
-        if: steps.modus.outputs.modus == 'voll'
+        if: steps.modus.outputs.modus == 'voll' || (steps.modus.outputs.modus == 'tipps' && (contains(steps.faellig.outputs.laender, 'de') || (github.event_name != 'schedule' && steps.faellig.outputs.laender == '')))
         continue-on-error: true
         run: python scripts/de_aktuell.py --bin online/inhalt/de.bin
       - name: Hongkong holen
-        if: steps.modus.outputs.modus == 'voll'
+        if: steps.modus.outputs.modus == 'voll' || (steps.modus.outputs.modus == 'tipps' && (contains(steps.faellig.outputs.laender, 'hk') || (github.event_name != 'schedule' && steps.faellig.outputs.laender == '')))
         continue-on-error: true
         timeout-minutes: 6
         run: python scripts/hk_aktuell.py --bin online/inhalt/hk.bin
@@ -93,19 +101,19 @@ jobs:
         continue-on-error: true
         run: python scripts/live.py ergebnisse
       - name: Virtuelle Wetten (Tipps vor dem Rennen festschreiben, Ergebnisse auswerten)
-        if: steps.modus.outputs.modus == 'voll' || steps.live.outputs.neu > 0
+        if: steps.modus.outputs.modus == 'voll' || steps.modus.outputs.modus == 'tipps' || steps.live.outputs.neu > 0
         continue-on-error: true
         run: python scripts/wetten.py live --bin
       - name: Speichern
         id: speichern
-        if: steps.modus.outputs.modus == 'voll' || steps.live.outputs.neu > 0 || steps.live.outputs.vorl > 0
+        if: steps.modus.outputs.modus == 'voll' || steps.modus.outputs.modus == 'tipps' || steps.live.outputs.neu > 0 || steps.live.outputs.vorl > 0
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
           git add online/inhalt/*.bin online/inhalt/lauf.json
           if [ -f tipps/siegel.csv ]; then git add tipps/siegel.csv; fi
           if git diff --cached --quiet; then echo "geaendert=0" >> "$GITHUB_OUTPUT"; exit 0; fi
-          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen, ${{ steps.live.outputs.vorl }} vorläufig)"; else msg="Aktuelle Rennen Türkei, Deutschland und Hongkong, virtuelle Wetten"; fi
+          if [ "${{ steps.modus.outputs.modus }}" = "live" ]; then msg="Live-Ergebnisse (${{ steps.live.outputs.neu }} Rennen, ${{ steps.live.outputs.vorl }} vorläufig)"; elif [ "${{ steps.modus.outputs.modus }}" = "tipps" ]; then msg="Tipps festgeschrieben (2 h vor dem 1. Rennen: ${{ steps.faellig.outputs.laender }})"; else msg="Aktuelle Rennen Türkei, Deutschland und Hongkong, virtuelle Wetten"; fi
           git commit -m "$msg"
           for i in 1 2 3 4; do
             git pull --rebase && git push && { echo "geaendert=1" >> "$GITHUB_OUTPUT"; exit 0; }

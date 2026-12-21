@@ -205,6 +205,8 @@ class Modus(unittest.TestCase):
         frisch = {"voll": "2026-12-19 13:00 UTC"}
         self.assertEqual(live.modus_bestimmen("schedule", "", frisch, j, 2)[0], "live")
         self.assertEqual(live.modus_bestimmen("schedule", "", frisch, j, 0)[0], "nichts")
+        self.assertEqual(live.modus_bestimmen("schedule", "", frisch, j, 2, 1)[0], "tipps")              # Festschreiben vor Live
+        self.assertEqual(live.modus_bestimmen("workflow_dispatch", "tipps", {}, j, 0)[0], "tipps")
         alt = {"voll": "2026-12-19 12:15 UTC"}
         self.assertEqual(live.modus_bestimmen("schedule", "", alt, j, 2)[0], "voll")                     # 2 h 45 min her
 
