@@ -5,6 +5,10 @@ on:
   pull_request:
   push:
     branches: [main]
+    paths-ignore:
+      - "online/**"          # reine Daten-Uploads (alle 30 Minuten) brauchen keine Tests
+      - "auswertung/**"
+      - "tipps/**"
 
 jobs:
   pruefen:
@@ -15,7 +19,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Werkzeug installieren
-        run: pip install pdfplumber beautifulsoup4
+        run: pip install pdfplumber beautifulsoup4 requests cryptography
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: Datenprüfung

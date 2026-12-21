@@ -237,6 +237,29 @@ class Tagesplan(unittest.TestCase):
         tr["rennen"][1]["erg"] = 1
         self.assertEqual(self.plan(19, 41, tr=tr)["zustand"], "vorbei")
 
+    def test_waechter_noetig(self):
+        def noetig(h, m, **k):
+            return self.live.waechter_noetig(self.plan(h, m, **k), dt.datetime(2026, 12, 19, h, m))
+        self.assertFalse(noetig(7, 59))   # erster Start 10:30 UTC, mehr als 2,5 h vorher
+        self.assertTrue(noetig(8, 0))
+        self.assertTrue(noetig(12, 0))
+        self.assertFalse(noetig(12, 0, tr={"rennen": []}, de={"rennen": []}))
+
+    def test_hongkong_zaehlt_mit(self):
+        hk = {"rennen": [{"d": "2026-12-19", "z": "12:30", "erg": 0}, {"d": "2026-12-19", "z": "17:00", "erg": 0}]}   # 04:30 / 09:00 UTC
+        leer = {"rennen": []}
+        p = self.live.tagesplan(leer, leer, dt.datetime(2026, 12, 19, 4, 49), hk)
+        self.assertEqual((p["zustand"], p["offen"], p["erster"]), ("laeuft", 0, "04:30"))
+        self.assertEqual(self.live.tagesplan(leer, leer, dt.datetime(2026, 12, 19, 4, 50), hk)["offen"], 1)
+
+    def test_push_vom_pc_wie_geplant(self):
+        j = dt.datetime(2026, 12, 19, 14, 0)
+        frisch = {"voll": "2026-12-19 13:00 UTC"}
+        self.assertEqual(self.live.modus_bestimmen("push", "", frisch, j, 0)[0], "nichts")
+        self.assertEqual(self.live.modus_bestimmen("push", "", frisch, j, 1)[0], "live")
+        self.assertEqual(self.live.modus_bestimmen("push", "", frisch, j, 1, 1)[0], "tipps")
+        self.assertEqual(self.live.modus_bestimmen("push", "", {"voll": "2026-12-19 11:00 UTC"}, j, 0)[0], "voll")
+
     def test_kein_renntag(self):
         self.assertEqual(self.plan(12, 0, tr={"rennen": []}, de={"rennen": []})["zustand"], "kein_renntag")
 

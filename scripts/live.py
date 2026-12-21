@@ -34,7 +34,7 @@ from de_aktuell import entschluesseln, verschluesseln  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 INHALT = ROOT / "online" / "inhalt"
-TR_BIN, DE_BIN = INHALT / "tr.bin", INHALT / "de.bin"
+TR_BIN, DE_BIN, HK_BIN = INHALT / "tr.bin", INHALT / "de.bin", INHALT / "hk.bin"
 LAUF = INHALT / "lauf.json"     # unverschlüsselt, nur Zeitpunkte (kein Rennen, kein Name)
 VOLL_ABSTAND = dt.timedelta(hours=2, minutes=45)
 
@@ -71,6 +71,17 @@ def _laden(pfad: Path, code: str) -> dict:
     return {"rennen": []}
 
 
+def offene_hk(hk: dict, j_hk: dt.datetime) -> list[dict]:
+    """Hongkong: heutige Rennen, deren Start 20 Minuten bis 5 Stunden vorbei ist und die noch kein Ergebnis haben."""
+    out = []
+    for r in hk.get("rennen", []):
+        s = de_aktuell.start_zeit(r)
+        if (not r.get("erg") and s is not None and r["d"] == j_hk.date().isoformat()
+                and s + dt.timedelta(minutes=20) <= j_hk <= s + dt.timedelta(hours=5)):
+            out.append(r)
+    return out
+
+
 def offene(tr: dict, de: dict, j_tr: dt.datetime, j_de: dt.datetime) -> tuple[list[dict], list[dict]]:
     return ([r for r in tr.get("rennen", []) if tr_aktuell.ist_offen(r, j_tr)],
             [r for r in de.get("rennen", []) if de_aktuell.ist_offen(r, j_de)])
@@ -80,7 +91,7 @@ def modus_bestimmen(ereignis: str, wunsch: str, lauf: dict, jetzt_utc: dt.dateti
     """(modus, grund). Von Hand gestartet -> wie gewünscht (Standard voll). Geplant -> voll, wenn der letzte
     volle Lauf ≥ 2 h 45 min her ist (oder unbekannt), sonst tipps, wenn ein Renntag im Festschreib-Fenster
     (2 h bis 20 min vor dem 1. Rennen) noch keine Tipps hat, sonst live, wenn ein Rennen wartet, sonst nichts."""
-    if ereignis != "schedule":
+    if ereignis not in ("schedule", "push"):   # push = der PC hat pruef.bin hochgeladen (alle 30 Minuten, pünktlich)
         return (wunsch if wunsch in ("voll", "live", "tipps") else "voll"), "von Hand gestartet"
     try:
         letzter = dt.datetime.strptime(lauf.get("voll", ""), "%Y-%m-%d %H:%M UTC")
@@ -103,11 +114,22 @@ def _als_utc(lokal: dt.datetime, zone: str) -> dt.datetime:
     return lokal.replace(tzinfo=zoneinfo.ZoneInfo(zone)).astimezone(dt.timezone.utc).replace(tzinfo=None)
 
 
-def tagesplan(tr: dict, de: dict, jetzt_utc: dt.datetime) -> dict:
-    """Für den Renntag-Wächter: heutige Starts (Türkei + Deutschland) in UTC.
+VORLAUF = dt.timedelta(minutes=150)   # so früh vor dem ersten Start wird der Wächter gebraucht (Tipps ab 2 h vorher)
+
+
+def waechter_noetig(plan: dict, jetzt_utc: dt.datetime) -> bool:
+    """Soll jetzt ein Renntag-Wächter laufen? Ja während des Renntags und ab 2,5 h vor dem ersten Start."""
+    if plan["zustand"] == "laeuft":
+        return True
+    return plan["zustand"] == "vor_start" and plan["erster_utc"] - jetzt_utc <= VORLAUF
+
+
+def tagesplan(tr: dict, de: dict, jetzt_utc: dt.datetime, hk: dict | None = None) -> dict:
+    """Für den Renntag-Wächter: heutige Starts (Türkei, Deutschland, Hongkong) in UTC.
     zustand: kein_renntag | vor_start | laeuft | vorbei;  offen = Rennen, die gerade auf ihr Ergebnis warten."""
     starts = []
-    for daten, zone, mod in ((tr, "Europe/Istanbul", tr_aktuell), (de, "Europe/Berlin", de_aktuell)):
+    for daten, zone, mod in ((tr, "Europe/Istanbul", tr_aktuell), (de, "Europe/Berlin", de_aktuell),
+                             (hk or {}, "Asia/Hong_Kong", de_aktuell)):
         heute = _als_lokal(jetzt_utc, zone).date().isoformat()
         for r in daten.get("rennen", []):
             s = mod.start_zeit(r)
@@ -116,13 +138,14 @@ def tagesplan(tr: dict, de: dict, jetzt_utc: dt.datetime) -> dict:
     j_tr = _als_lokal(jetzt_utc, "Europe/Istanbul")
     j_de = _als_lokal(jetzt_utc, "Europe/Berlin")
     o_tr, o_de = offene(tr, de, j_tr, j_de)
-    plan = {"offen": len(o_tr) + len(o_de), "erster": "", "letzter": "", "ende": ""}
+    o_hk = offene_hk(hk or {}, _als_lokal(jetzt_utc, "Asia/Hong_Kong"))
+    plan = {"offen": len(o_tr) + len(o_de) + len(o_hk), "erster": "", "letzter": "", "ende": ""}
     if not starts:
         plan["zustand"] = "kein_renntag"
         return plan
     erster, letzter = min(starts), max(starts)
     ende = letzter + NACHLAUF
-    plan.update(erster=erster.strftime("%H:%M"), letzter=letzter.strftime("%H:%M"), ende=ende.strftime("%H:%M"))
+    plan.update(erster_utc=erster, erster=erster.strftime("%H:%M"), letzter=letzter.strftime("%H:%M"), ende=ende.strftime("%H:%M"))
     if jetzt_utc < erster:
         plan["zustand"] = "vor_start"
     elif jetzt_utc <= ende or plan["offen"]:
@@ -139,12 +162,14 @@ def _als_lokal(utc: dt.datetime, zone: str) -> dt.datetime:
 
 def cmd_tagesplan(a) -> int:
     code = os.environ.get("SEITEN_CODE", "")
-    plan = tagesplan(_laden(TR_BIN, code), _laden(DE_BIN, code), utc_jetzt())
+    jetzt = utc_jetzt()
+    plan = tagesplan(_laden(TR_BIN, code), _laden(DE_BIN, code), jetzt, _laden(HK_BIN, code))
+    waechter = waechter_noetig(plan, jetzt)
     print(f"Renntag (UTC): {plan['zustand']}, erster Start {plan['erster'] or '-'}, letzter {plan['letzter'] or '-'}, "
-          f"Wächter bis {plan['ende'] or '-'}, wartend {plan['offen']}")
+          f"Wächter bis {plan['ende'] or '-'}, wartend {plan['offen']}, Wächter nötig: {'ja' if waechter else 'nein'}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write(f"zustand={plan['zustand']}\noffen={plan['offen']}\n")
+            f.write(f"zustand={plan['zustand']}\noffen={plan['offen']}\nwaechter={int(waechter)}\n")
     return 0
 
 
@@ -152,13 +177,14 @@ def cmd_modus(a) -> int:
     code = os.environ.get("SEITEN_CODE", "")
     tr, de = _laden(TR_BIN, code), _laden(DE_BIN, code)
     o_tr, o_de = offene(tr, de, jetzt_in("Europe/Istanbul"), jetzt_in("Europe/Berlin"))
-    modus, grund = modus_bestimmen(a.ereignis, a.wunsch, lauf_lesen(), utc_jetzt(), len(o_tr) + len(o_de), a.faellig)
-    print(f"Modus: {modus} ({grund}); wartend: Türkei {len(o_tr)}, Deutschland {len(o_de)}")
-    for r in o_tr + o_de:
+    o_hk = offene_hk(_laden(HK_BIN, code), jetzt_in("Asia/Hong_Kong"))
+    modus, grund = modus_bestimmen(a.ereignis, a.wunsch, lauf_lesen(), utc_jetzt(), len(o_tr) + len(o_de) + len(o_hk), a.faellig)
+    print(f"Modus: {modus} ({grund}); wartend: Türkei {len(o_tr)}, Deutschland {len(o_de)}, Hongkong {len(o_hk)}")
+    for r in o_tr + o_de + o_hk:
         print("  wartet:", r.get("bn") or r.get("bahn"), "R" + str(r.get("nr")), r.get("z"))
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
-            f.write(f"modus={modus}\n")
+            f.write(f"modus={modus}\nhk={len(o_hk)}\n")
     return 0
 
 

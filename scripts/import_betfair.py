@@ -27,14 +27,20 @@ LAENDER = {"uk": "GB", "ire": "IE", "fra": "FR", "usa": "US", "aus": "AU", "rsa"
 MAERKTE = {"win": "sieg", "place": "platz"}
 
 
+class Gesperrt(Exception):
+    """Betfair verweigert den Zugang (z. B. nach Land oder für Rechenzentren)."""
+
+
 def lade_url(url: str) -> str | None:
     req = urllib.request.Request(url, headers={"User-Agent": "pferderennen-statistik/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.read().decode("utf-8-sig", errors="replace")
     except urllib.error.HTTPError as e:
-        if e.code in (403, 404):
+        if e.code == 404:
             return None  # an diesem Tag keine Rennen in diesem Land
+        if e.code in (401, 403, 451):
+            raise Gesperrt(f"HTTP {e.code}")   # Zugang gesperrt ist etwas anderes als „keine Rennen“
         raise
 
 
@@ -105,6 +111,7 @@ def main() -> int:
 
     unbekannt: set[str] = set()
     alle: list[dict] = []
+    gesperrt: set[str] = set()
     if a.datei:
         if not a.land:
             p.error("--land ist mit --datei Pflicht")
@@ -115,7 +122,11 @@ def main() -> int:
         for cc in [c.strip() for c in a.laender.split(",") if c.strip()]:
             for bf_markt, markt in MAERKTE.items():
                 url = BASIS_URL.format(cc=cc, markt=bf_markt, ddmmyyyy=tag.strftime("%d%m%Y"))
-                text = lade_url(url)
+                try:
+                    text = lade_url(url)
+                except Gesperrt as e:
+                    gesperrt.add(str(e))
+                    continue
                 if text is None:
                     print(f"  {cc}/{bf_markt}: keine Datei für {tag}")
                     continue
@@ -123,6 +134,9 @@ def main() -> int:
                 print(f"  {cc}/{bf_markt}: {len(neu)} Quoten")
                 alle += neu
 
+    if gesperrt:
+        print(f"::error::Betfair verweigert den Zugang: {', '.join(sorted(gesperrt))}. Keine Quoten geholt.")
+        return 1
     geaendert = schreibe_zeilen("quoten", alle)
     print(f"Betfair: {len(alle)} Quoten gelesen, {geaendert} neu oder geändert.")
     if unbekannt:

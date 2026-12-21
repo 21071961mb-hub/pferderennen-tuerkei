@@ -3,7 +3,9 @@
 #   vom ersten Start bis zum letzten Start + 40 Minuten offen und stößt alle 10 Minuten "Aktuelle Rennen"
 #   im Modus live an – aber nur, wenn gerade ein Rennen auf sein Ergebnis wartet (scripts/live.py tagesplan).
 #   Er selbst schreibt nichts ins Repository und veröffentlicht nichts (nur lesen + anstoßen).
-#   Ein Job darf höchstens 6 Stunden laufen -> drei Starts pro Tag (06:05 bis 08:55, 09:05 und 15:00 UTC, je bis zu 5 h 45 min).
+#   Ein Job darf höchstens 6 Stunden laufen -> nach 5 h 45 min startet er seinen Nachfolger selbst.
+#   Gestartet wird er stündlich nach Plan (GitHub lässt viele geplante Starts aus) und zusätzlich von „Aktuelle Rennen“
+#   (aktuell.yml), sobald an einem Renntag keiner läuft. Ohne Bedarf endet er nach wenigen Sekunden.
 #   Außerdem stößt er "Aktuelle Rennen" im Modus tipps an, sobald ein Renntag im Festschreib-Fenster liegt
 #   (2 h bis 20 min vor dem 1. Rennen der Stadt, scripts/wetten.py faellig).
 #   Eigene Warteschlange "renntag-waechter": nie zwei Wächter gleichzeitig; die Läufe selbst stehen in "pages".
@@ -12,9 +14,7 @@ name: Renntag-Wächter
 
 on:
   schedule:
-    - cron: "5 9 * * *"
-    - cron: "0 15 * * *"
-    - cron: "5 6 * * *"      # vormittags: Festschreib-Fenster Deutschland (z. B. 10:35 MEZ -> ab 08:35 MEZ)
+    - cron: "5 2-19 * * *"
   workflow_dispatch:
 
 permissions:
@@ -43,8 +43,6 @@ jobs:
         run: |
           if [ -z "$SEITEN_CODE" ]; then echo "::notice::Kein Secret SEITEN_CODE – nichts zu tun."; exit 0; fi
           start=$(date -u +%s); bis=20700                             # 5 h 45 min
-          # Morgen-Wächter (06:05) endet um 08:55 UTC, damit der 09:05-Wächter nicht wartet (nur 1 Lauf darf warten)
-          if [ "$(date -u +%H)" -lt 9 ]; then bis=$(( $(date -u -d '08:55' +%s) - start )); fi
           while [ $(( $(date -u +%s) - start )) -lt "$bis" ]; do
             git fetch -q origin main && git reset -q --hard origin/main   # neuesten Stand lesen (nur lesen)
             rm -f plan.txt; GITHUB_OUTPUT=plan.txt python scripts/live.py tagesplan
@@ -58,7 +56,8 @@ jobs:
             fi
             case "$zustand" in
               kein_renntag) if [ "${faellig:-0}" -eq 0 ]; then echo "Heute kein Rennen – Ende."; exit 0; fi ;;
-              vorbei)       echo "Letztes Rennen + 40 Min vorbei, alles da – Ende."; exit 0 ;;
+              vor_start)    if [ "$(grep '^waechter=' plan.txt | cut -d= -f2)" != "1" ] && [ "${faellig:-0}" -eq 0 ]; then echo "Erstes Rennen erst in über 2,5 Stunden – Ende (später neu)."; exit 0; fi ;;
+              vorbei)       if [ "${faellig:-0}" -gt 0 ]; then sleep 600; continue; fi; echo "Letztes Rennen + 40 Min vorbei, alles da – Ende."; exit 0 ;;
               laeuft)
                 if [ "${offen:-0}" -gt 0 ]; then
                   gh workflow run aktuell.yml --ref main -f modus=live && echo "$(date -u +%H:%M) UTC: live angestoßen ($offen wartend)" \
@@ -67,4 +66,4 @@ jobs:
             esac
             sleep 600
           done
-          echo "Zeitgrenze erreicht – der nächste Wächter-Start übernimmt."
+          gh workflow run renntag.yml --ref main && echo "Zeitgrenze erreicht – Nachfolger gestartet."

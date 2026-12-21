@@ -12,7 +12,9 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import functools
 import gzip
+import hashlib
 import json
 import os
 import re
@@ -391,29 +393,42 @@ def lies_rennen(html: str) -> dict:
 RUNDEN = 600_000
 
 
-def verschluesseln(text_: str, code: str) -> bytes:
+# Ein Salt für alle Dateien dieser Seite: der Browser muss den (absichtlich langsamen) Schlüssel dann nur einmal
+# berechnen statt für jede Datei. Der Salt darf öffentlich sein; jede Datei bekommt weiterhin ihren eigenen IV.
+SALZ = hashlib.sha256(b"pferderennen-tuerkei/salz/1").digest()[:16]
+
+
+class FalscherCode(SystemExit):
+    """Datei ist da, lässt sich aber nicht öffnen. Der Lauf endet, statt mit leeren Daten weiterzumachen."""
+
+
+@functools.lru_cache(maxsize=32)
+def _schluessel(code: str, salt: bytes) -> bytes:
     from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-    salt, iv = os.urandom(16), os.urandom(12)
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
-    return b"FB1" + salt + iv + AESGCM(key).encrypt(iv, gzip.compress(text_.encode("utf-8"), 9), None)
+    return PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
+
+
+def verschluesseln(text_: str, code: str) -> bytes:
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    iv = os.urandom(12)
+    return b"FB1" + SALZ + iv + AESGCM(_schluessel(code, SALZ)).encrypt(iv, gzip.compress(text_.encode("utf-8"), 9), None)
 
 
 def entschluesseln(daten: bytes, code: str) -> str:
-    from cryptography.hazmat.primitives import hashes
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
     assert daten[:3] == b"FB1"
     salt, iv, ct = daten[3:19], daten[19:31], daten[31:]
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
-    return gzip.decompress(AESGCM(key).decrypt(iv, ct, None)).decode("utf-8")
+    return gzip.decompress(AESGCM(_schluessel(code, salt)).decrypt(iv, ct, None)).decode("utf-8")
 
 
 def alte_daten(pfad_json: Path, pfad_bin: Path | None, code: str) -> dict:
-    try:
-        if pfad_bin and pfad_bin.exists() and code:
+    if pfad_bin and pfad_bin.exists() and code:
+        try:
             return json.loads(entschluesseln(pfad_bin.read_bytes(), code))
+        except Exception as e:   # nie mit leeren Daten weitermachen: das würde das Archiv überschreiben
+            raise FalscherCode(f"{pfad_bin.name} lässt sich nicht öffnen ({type(e).__name__}). Passt SEITEN_CODE? Nichts geändert.")
+    try:
         if pfad_json.exists():
             return json.loads(pfad_json.read_text(encoding="utf-8"))
     except Exception as e:

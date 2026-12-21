@@ -54,15 +54,15 @@ class Grenze(Exception):
 
 
 class Lader:
-    def __init__(self, max_seiten: int = MAX_SEITEN, timeout: int = 30):
-        self.max, self.n, self.letzter, self.timeout = max_seiten, 0, 0.0, timeout
+    def __init__(self, max_seiten: int = MAX_SEITEN, timeout: int = 30, versuche: int = 3):
+        self.max, self.n, self.letzter, self.timeout, self.versuche = max_seiten, 0, 0.0, timeout, versuche
 
     def __call__(self, pfad: str) -> str:
         import requests
         if self.n >= self.max:
             raise Grenze(pfad)
         url = BASIS + pfad
-        for versuch in range(3):
+        for versuch in range(self.versuche):
             warte = PAUSE - (time.time() - self.letzter)
             if warte > 0:
                 time.sleep(warte)
@@ -582,7 +582,7 @@ def live_ergebnisse(daten: dict, jetzt: dt.datetime, laden=None) -> list[dict]:
     """Nur die Ergebnisseiten der heutigen Bahnen laden, auf denen ein Rennen auf sein Ergebnis wartet.
     Übernimmt nur endgültige Ergebnisse (siehe endgueltig). Ändert `daten` direkt.
     Gibt die neu übernommenen Rennen zurück: [{"id", "b", "nr", "start", "verz_min"}]."""
-    laden = laden or Lader(10)
+    laden = laden or Lader(10, timeout=25, versuche=1)   # der Wächter fragt alle 10 Minuten wieder, also hier nicht lange blockieren
     heute = jetzt.date().isoformat()
     rennen = daten.setdefault("rennen", [])
     namen = daten.setdefault("namen", {})
@@ -596,7 +596,7 @@ def live_ergebnisse(daten: dict, jetzt: dt.datetime, laden=None) -> list[dict]:
             # 2. Versuch bei Zeitüberschreitung/Netzfehler: kurz warten, längere Wartezeit je Seite
             print(f"  2. Versuch für {len(nochmal)} Bahn(en) mit längerer Wartezeit")
             time.sleep(ZWEITER_VERSUCH_PAUSE)
-            zweiter = Lader(4, timeout=60) if isinstance(laden, Lader) else laden  # Tests geben eigene Lader mit
+            zweiter = Lader(4, timeout=45, versuche=1) if isinstance(laden, Lader) else laden  # Tests geben eigene Lader mit
             bahnen, nochmal = nochmal, []
         for b in bahnen:
             pfad = f"/{tr_datum(heute)}/{b}/sonuclar"
