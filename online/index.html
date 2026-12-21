@@ -29,7 +29,7 @@
   .box{background:#fff;border-radius:14px;padding:28px 24px;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 30px rgba(0,0,0,.3)}
   h1{font-size:20px;margin:0 0 6px} p{margin:6px 0;color:#677084;font-size:14px}
   .ball{font-size:40px;line-height:1}
-  input{width:100%;font-size:26px;letter-spacing:8px;text-align:center;padding:10px;border:2px solid #cfd5df;border-radius:10px;margin:14px 0 10px}
+  input{width:100%;font-size:26px;letter-spacing:3px;text-align:center;padding:10px;border:2px solid #cfd5df;border-radius:10px;margin:14px 0 10px}
   input:focus{outline:none;border-color:#1f6fd1}
   button{width:100%;font-size:17px;font-weight:600;padding:12px;border:0;border-radius:10px;background:#1f6fd1;color:#fff;cursor:pointer}
   button:disabled{opacity:.6;cursor:wait}
@@ -45,7 +45,7 @@
   <div class="ball">🐎</div>
   <h1>Pferderennen-Statistik</h1>
   <p id="t_hint"></p>
-  <input id="code" type="password" inputmode="numeric" autocomplete="off" autofocus aria-label="Code">
+  <input id="code" type="password" autocapitalize="none" spellcheck="false" autocomplete="off" autofocus aria-label="Code">
   <button id="go" type="submit"></button>
   <label><input type="checkbox" id="merk" checked><span id="t_merk"></span></label>
   <div id="msg"></div>
@@ -77,11 +77,35 @@
     msg(L[5], "err"); $("go").disabled = true; return;
   }
 
-  var DATEI = "inhalt/seite.bin?v=202612201803", RUNDEN = 600000, KEY = "pr-zugang";
-  var laden = fetch(DATEI, { cache: "no-cache" }).then(function (r) {
-    if (!r.ok) throw new Error("http " + r.status);
-    return r.arrayBuffer();
-  });
+  var RUNDEN = 600000, KEY = "pr-zugang";
+  // Schlüssel (absichtlich langsam) nur einmal je Salt berechnen; die Seite (app.js) nutzt ihn für alle Dateien weiter.
+  var SCHL = window.PR_SCHLUESSEL = {};
+  window.PR_KEY = function (salt, code) {
+    var k = code + "|" + Array.prototype.join.call(salt, ",");
+    return SCHL[k] = SCHL[k] || crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (r) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: RUNDEN, hash: "SHA-256" }, r, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    });
+  };
+  // Datei aus inhalt/ holen. stand.json (klein, immer frisch) nennt je Datei den Fingerabdruck: ist er gleich geblieben,
+  // kommt die Datei aus dem Speicher des Browsers. Passt der Inhalt nicht zum Fingerabdruck, wird sie frisch geladen.
+  var HOL = {}, stand = fetch("inhalt/stand.json?t=" + Date.now(), { cache: "no-store" })
+    .then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
+  function hol(url, cache) { return fetch(url, { cache: cache }).then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.arrayBuffer(); }); }
+  function hex(b) { return Array.prototype.map.call(new Uint8Array(b), function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join(""); }
+  window.PR_HOLEN = function (datei) {
+    return HOL[datei] = HOL[datei] || stand.then(function (S) {
+      var v = S[datei], u = "inhalt/" + datei;
+      if (!v) return hol(u + "?t=" + Date.now(), "no-cache");
+      return hol(u + "?v=" + v, "force-cache").then(function (b) {
+        return crypto.subtle.digest("SHA-256", b).then(function (h) {
+          return hex(h).slice(0, 16) === v ? b : hol(u + "?v=" + v + "&t=" + Date.now(), "reload");
+        });
+      });
+    }).catch(function (e) { delete HOL[datei]; throw e; });
+  };
+  var laden = window.PR_HOLEN("seite.bin");
+  laden.catch(function () {});
+  ["tr.bin", "de.bin", "hk.bin", "pruef.bin"].forEach(function (d) { window.PR_HOLEN(d).catch(function () {}); }); // schon mitladen
 
   function oeffnen(code, merken) {
     $("go").disabled = true; msg(L[4], "ok");
@@ -89,11 +113,7 @@
       var b = new Uint8Array(buf);
       if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) throw new Error("format");
       var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
-      return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"])
-        .then(function (k) {
-          return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: RUNDEN, hash: "SHA-256" },
-                                         k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-        })
+      return window.PR_KEY(salt, code)
         .then(function (key) {
           return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct).catch(function () { throw new Error("code"); });
         });
