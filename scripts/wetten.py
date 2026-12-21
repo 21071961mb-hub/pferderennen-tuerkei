@@ -301,6 +301,27 @@ def agf_da(r: dict) -> bool:
     return bool(f) and sum(1 for p in f if p.get("agf") is not None) >= AGF_ANTEIL * len(f)
 
 
+EINSTELLUNG = ROOT / "tipps" / "einstellung.json"  # vom Besitzer festgelegt: {"altili_modell": 50, "ikili_modell": 50}
+
+
+def _einstellung_laden() -> None:
+    """Modell-Anteil (0-100 %, Rest AGF) für die virtuellen Wetten aus tipps/einstellung.json.
+    Gilt nur für neu festgeschriebene Tipps; jeder Tipp speichert sein eigenes Verhältnis ("alpha")."""
+    global ALTILI_ALPHA, IKILI_ALPHA
+    try:
+        e = json.loads(EINSTELLUNG.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    def wert(k, alt):
+        v = e.get(k)
+        return alt if not isinstance(v, (int, float)) or isinstance(v, bool) else int(max(0, min(100, round(v))))
+    ALTILI_ALPHA = wert("altili_modell", ALTILI_ALPHA)
+    IKILI_ALPHA = wert("ikili_modell", IKILI_ALPHA)
+
+
+_einstellung_laden()
+
+
 def tipps_tr(m: Modell, tag: list[dict]) -> list[dict]:
     wetten = []
     probs = {r["id"]: wahrscheinlichkeiten(m, r) for r in tag}

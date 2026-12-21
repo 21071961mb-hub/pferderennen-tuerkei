@@ -323,6 +323,8 @@
   var STANDARD = { wForm: 25, wBox: 20, wSpeed: 20, wBoden: 15, wPers: 20, wGew: 10, alpha: 50, tau: 10 }; // Modell v2 ab 19.12.2026 (scripts/modell.py MODELL_VERSIONEN)
   var CFG = Object.assign({}, STANDARD);
   try { Object.assign(CFG, JSON.parse(localStorage.getItem("pr-modell2") || "{}")); } catch (e) {}
+  // Modell ↔ Markt: ein gekoppelter Regler, zeigt beide Anteile (z. B. „70 ↔ 30“ = 70 % Modell, 30 % AGF/Quote)
+  function reglerText(k, v) { return k === "alpha" ? (+v) + " ↔ " + (100 - v) : String(v); }
   var REGLER = [["wForm", "1. Form & Formkurve", 0, 40], ["wBox", "2. Startbox (Draw)", 0, 40], ["wSpeed", "3. Speed (Bestzeit)", 0, 40],
     ["wBoden", "4. Boden & Distanz", 0, 40], ["wPers", "5. Jockey & Trainer", 0, 40], ["wGew", "6. Gewicht & HP", 0, 40],
     ["alpha", "Modell ↔ Markt (%)", 0, 100], ["tau", "Streuung (klein = mutiger)", 2, 15]];
@@ -584,12 +586,12 @@
     rtMonatOptionen();
     // Regler
     $("regler").innerHTML = REGLER.map(function (g) {
-      return '<label>' + g[1] + ' <span><input type="range" min="' + g[2] + '" max="' + g[3] + '" id="c_' + g[0] + '" value="' + CFG[g[0]] + '"> <b id="v_' + g[0] + '">' + CFG[g[0]] + "</b></span></label>";
+      return '<label>' + g[1] + ' <span><input type="range" min="' + g[2] + '" max="' + g[3] + '" id="c_' + g[0] + '" value="' + CFG[g[0]] + '"> <b id="v_' + g[0] + '">' + reglerText(g[0], CFG[g[0]]) + "</b></span></label>";
     }).join("");
     REGLER.forEach(function (g) {
-      $("c_" + g[0]).oninput = function () { CFG[g[0]] = +this.value; $("v_" + g[0]).textContent = this.value; speichern(); };
+      $("c_" + g[0]).oninput = function () { CFG[g[0]] = +this.value; $("v_" + g[0]).textContent = reglerText(g[0], this.value); speichern(); };
     });
-    $("reset").onclick = function () { CFG = Object.assign({}, STANDARD); REGLER.forEach(function (g) { $("c_" + g[0]).value = CFG[g[0]]; $("v_" + g[0]).textContent = CFG[g[0]]; }); speichern(); };
+    $("reset").onclick = function () { CFG = Object.assign({}, STANDARD); REGLER.forEach(function (g) { $("c_" + g[0]).value = CFG[g[0]]; $("v_" + g[0]).textContent = reglerText(g[0], CFG[g[0]]); }); speichern(); };
     var t; function speichern() { try { localStorage.setItem("pr-modell2", JSON.stringify(CFG)); } catch (e) {} clearTimeout(t); t = setTimeout(allesNeu, 150); }
   }
   function rtHash() { var b = $("rStadt") && $("rStadt").value, d = $("rTag") && $("rTag").value; return b && d ? "/" + b + "/" + d + (RT.nr ? "/" + RT.nr : "") + (RT.alle ? "/alle" : "") : ""; }
