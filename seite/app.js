@@ -3,12 +3,19 @@
    window.TR_AKTUELL bzw. inhalt/tr.bin). Beim Start werden beide zusammengeführt; TJK hat Vorrang. */
 (function () {
   "use strict";
+  // Schlüssel je Salt nur einmal berechnen (die Hülle hat ihn meist schon: huelle.html PR_KEY)
+  var SCHL = {};
+  function schluessel(salt, code) {
+    if (window.PR_KEY) return window.PR_KEY(salt, code);
+    var k = code + "|" + Array.prototype.join.call(salt, ",");
+    return SCHL[k] = SCHL[k] || crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (x) {
+      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, x, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    });
+  }
   function entschl(b, code) {
     if (b[0] !== 70 || b[1] !== 66 || b[2] !== 49) return Promise.reject(new Error("format"));
     var salt = b.slice(3, 19), iv = b.slice(19, 31), ct = b.slice(31);
-    return crypto.subtle.importKey("raw", new TextEncoder().encode(code), "PBKDF2", false, ["deriveKey"]).then(function (k) {
-      return crypto.subtle.deriveKey({ name: "PBKDF2", salt: salt, iterations: 600000, hash: "SHA-256" }, k, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
-    }).then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct); }).then(function (plain) {
+    return schluessel(salt, code).then(function (key) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, key, ct); }).then(function (plain) {
       return new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
     });
   }
@@ -79,11 +86,9 @@
     T.archiv = { von: A.von, bis: A.bis, n: neu.length };
     return T;
   }
-  function binLaden(datei, code, frisch) {
-    return fetch("inhalt/" + datei + (frisch ? "?t=" + Date.now() : ""), { cache: frisch ? "no-cache" : "default" })
-      .then(function (r) { if (!r.ok) throw new Error("http"); return r.arrayBuffer(); })
-      .then(function (x) { return entschl(new Uint8Array(x), code); })
-      .then(function (t) { return JSON.parse(t); });
+  function binLaden(datei, code) { // PR_HOLEN (huelle.html) nimmt unveränderte Dateien aus dem Speicher des Browsers
+    var roh = window.PR_HOLEN ? window.PR_HOLEN(datei) : fetch("inhalt/" + datei, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("http"); return r.arrayBuffer(); });
+    return roh.then(function (x) { return entschl(new Uint8Array(x), code); }).then(function (t) { return JSON.parse(t); });
   }
   // Gegenprüfung aus pruef.bin (tr_check.py --pc): ✓/⚠ je Rennen und AGF der 2. Quelle, nur wo noch keine AGF da ist
   function pruefMischen(P) {
@@ -97,15 +102,49 @@
       r.p.forEach(function (p) { if (p.agf == null && p.nr != null && x[p.nr] != null) p.agf = x[p.nr]; });
     });
   }
-  // Startwert aus der Seite (lokaler Stand), online neuer Stand aus inhalt/tr.bin + Archiv aus inhalt/tr_archiv.bin
-  function trLaden(fertig) {
-    var T = window.TR_AKTUELL || null, A = window.TR_ARCHIV || null, P = null, code = zugangscode();
-    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { trMischen(archivMischen(T, A)); fertig(); return; }
-    Promise.all([
-      binLaden("tr.bin", code, true).then(function (d) { if (!T || d.stand >= T.stand) T = d; }).catch(function () {}),
-      binLaden("tr_archiv.bin", code, false).then(function (d) { A = d; }).catch(function () {}),
-      binLaden("pruef.bin", code, true).then(function (d) { P = d; }).catch(function () {}) // 2. Quelle, vom PC (pruefen_pc.cmd)
-    ]).then(function () { trMischen(archivMischen(T, A)); pruefMischen(P); fertig(); });
+  // Laden in zwei Schritten: 1. aktuelle Rennen aller Länder -> Seite zeigen. 2. Jahres-Archiv (groß) -> neu rechnen.
+  // Ohne Internet/Code (lokale Vorschau) stecken alle Daten schon in der Seite.
+  var ARCHIV_LAEDT = false, FEHLT = [];
+  function allesLaden() {
+    var T = window.TR_AKTUELL || null, code = zugangscode();
+    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) {
+      trMischen(archivMischen(T, window.TR_ARCHIV || null)); deMischen(window.DE_AKTUELL || null); deMischen(window.HK_AKTUELL || null, "hk"); haupt(); return;
+    }
+    function hol(datei, name) { return binLaden(datei, code).catch(function () { if (name) FEHLT.push(name); return null; }); }
+    Promise.all([hol("tr.bin", "Türkei"), hol("de.bin", "Deutschland"), hol("hk.bin", "Hongkong"), hol("pruef.bin")]).then(function (x) {
+      T = x[0] || T;
+      deMischen(x[1] || window.DE_AKTUELL || null); deMischen(x[2] || window.HK_AKTUELL || null, "hk");
+      trMischen(T); pruefMischen(x[3]);
+      ARCHIV_LAEDT = true; haupt(); ladeHinweis();
+      // erst zeichnen lassen, dann das Archiv holen
+      setTimeout(function () {
+        hol("tr_archiv.bin", "Jahres-Archiv").then(function (A) {
+          ARCHIV_LAEDT = false;
+          if (A) { trMischen(archivMischen(T, A)); pruefMischen(x[3]); neustart(); }
+          ladeHinweis();
+        });
+      }, 30);
+    });
+  }
+  function ladeHinweis() {
+    var e = document.getElementById("ladeInfo"); if (!e) return;
+    var s = ARCHIV_LAEDT ? ["⏳ Das Jahres-Archiv lädt noch. Prognosen und Statistiken sind bis dahin vorläufig."] : FEHLT.length ? ["⚠ Nicht geladen:", " " + FEHLT.join(", ") + ". ", "Bitte Internet prüfen und Seite neu laden."] : [];
+    e.innerHTML = s.map(function (x) { return "<span>" + x + "</span>"; }).join(""); e.style.display = s.length ? "" : "none";
+  }
+  // Seite mit neuen Daten (Archiv) oder anderem Land neu aufbauen, ohne sie neu zu laden. Reiter und Renntag stehen im Hash,
+  // die Eingaben im offenen Reiter werden übernommen.
+  function neustart() {
+    var y = window.scrollY, werte = {}, fokus = document.activeElement && document.activeElement.id;
+    document.querySelectorAll("main > section:not(.sec-hidden) select[id], main > section:not(.sec-hidden) input[id]").forEach(function (e) { if (e.type !== "range") werte[e.id] = e.value; });
+    document.querySelectorAll("main *").forEach(function (e) { e.onchange = e.onclick = e.oninput = null; }); // alte Rechnung nicht mehr aufrufen
+    haupt();
+    Object.keys(werte).forEach(function (id) {
+      var e = document.getElementById(id); if (!e || e.value === werte[id]) return;
+      if (e.tagName === "SELECT" && !Array.prototype.some.call(e.options, function (o) { return o.value === werte[id]; })) return;
+      e.value = werte[id]; if (e.onchange) e.onchange(); else if (e.oninput) e.oninput();
+    });
+    if (fokus && document.getElementById(fokus)) document.getElementById(fokus).focus({ preventScroll: true });
+    window.scrollTo(0, y);
   }
 
   // Personen-Schlüssel wie in seite_bauen.py: erster Buchstabe + "." + Nachname (groß)
@@ -154,23 +193,6 @@
     D0[land + "Stand"] = E.stand;
     D0[land + "Live"] = E.live_stand;
   }
-  function deLadenStart(fertig) {
-    var E = window.DE_AKTUELL || null, code = zugangscode();
-    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { deMischen(E); deMischen(window.HK_AKTUELL || null, "hk"); fertig(); return; }
-    fetch("inhalt/de.bin?t=" + Date.now(), { cache: "no-cache" })
-      .then(function (r) { if (!r.ok) throw new Error("http"); return r.arrayBuffer(); })
-      .then(function (x) { return entschl(new Uint8Array(x), code); })
-      .then(function (t) { var d = JSON.parse(t); if (!E || d.stand >= E.stand) E = d; })
-      .catch(function () {}).then(function () { deMischen(E); auslLaden("hk", window.HK_AKTUELL || null, fertig); });
-  }
-  // weiteres Land aus inhalt/<land>.bin (gleiches Format wie de.bin)
-  function auslLaden(land, E, fertig) {
-    var code = zugangscode();
-    if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { deMischen(E, land); fertig(); return; }
-    binLaden(land + ".bin", code, true).then(function (d) { if (!E || d.stand >= E.stand) E = d; })
-      .catch(function () {}).then(function () { deMischen(E, land); fertig(); });
-  }
-
   // Personen-Schlüssel vereinheitlichen. TJK liefert Kürzel ("M.S.ÇELİK", "MÜS.ÇELİK", "E.CANKILIÇ"),
   // yenibeygir volle Namen ("MEHMET SALİH ÇELİK"). Ein Kürzel wird nur dann einem Namen zugeordnet, wenn genau
   // ein passender Kandidat existiert (gleicher Nachname, gleich viele Vornamen, jeder Vorname beginnt mit dem Kürzel).
@@ -207,14 +229,17 @@
   }
   function personenVereinheitlichen(D) {
     ["j", "t"].forEach(function (f) {
-      var ks = {}; D.rennen.forEach(function (r) { if (r.land && r.land !== "tr") return; r.p.forEach(function (p) { if (p[f]) ks[p[f]] = 1; }); });
+      var ks = {}, alt = "_" + f; // Zuordnung immer vom gelieferten Namen aus: mit dem Archiv kann ein Kürzel mehrdeutig werden
+      D.rennen.forEach(function (r) { if (r.land && r.land !== "tr") return; r.p.forEach(function (p) { if (p[alt]) { p[f] = p[alt]; delete p[alt]; } if (p[f]) ks[p[f]] = 1; }); });
       var map = personZuordnung(Object.keys(ks));
-      D.rennen.forEach(function (r) { if (r.land && r.land !== "tr") return; r.p.forEach(function (p) { if (map[p[f]]) p[f] = map[p[f]]; }); });
+      D.rennen.forEach(function (r) { if (r.land && r.land !== "tr") return; r.p.forEach(function (p) { if (map[p[f]]) { p[alt] = p[f]; p[f] = map[p[f]]; } }); });
     });
   }
   window.PR_PERSON_ZUORDNUNG = personZuordnung; // für Tests
 
+  var RK_LAUF = 0; // laufende Rückrechnung (eine neue bricht die alte ab)
   function haupt() {
+  RK_LAUF++;
   personenVereinheitlichen(window.DATEN);
   var D = window.DATEN, ALLE = D.rennen, NAMEN = D.namen || {};
   ALLE.forEach(function (r) { if (!r.land) r.land = "tr"; });
@@ -283,10 +308,15 @@
   Object.keys(LAEUFE).forEach(function (k) { LAEUFE[k].sort(function (a, b) { return a.d < b.d ? -1 : 1; }); });
   var BASIS_SIEG = (function () { var s = 0, n = 0; R.forEach(function (r) { if (r.erg) { n += r.p.filter(function (p) { return p.st !== "nichtstarter"; }).length; s += 1; } }); return n ? s / n : 0.1; })();
 
-  function vorher(liste, d) { return (liste || []).filter(function (l) { return l.d < d; }); }
-  function quote(liste) { // geglättete Siegquote (wenig Daten -> nahe am Durchschnitt)
-    var s = liste.filter(function (l) { return l.pl === 1; }).length;
-    return (s + BASIS_SIEG * 8) / (liste.length + 8);
+  // Listen sind nach Datum sortiert -> Grenze per Halbierung suchen statt jedes Mal alles zu filtern
+  Object.keys(PERS).forEach(function (k) { PERS[k].sort(function (a, b) { return a.d < b.d ? -1 : a.d > b.d ? 1 : 0; }); });
+  function anzahlVor(liste, d) { var a = 0, b = liste.length; while (a < b) { var m = (a + b) >> 1; if (liste[m].d < d) a = m + 1; else b = m; } return a; }
+  function vorher(liste, d) { return liste ? liste.slice(0, anzahlVor(liste, d)) : []; }
+  function quoteVor(liste, d) { // geglättete Siegquote vor diesem Tag (wenig Daten -> nahe am Durchschnitt)
+    if (!liste) return BASIS_SIEG;
+    if (!liste.siege) { var s = [0]; liste.forEach(function (l, i) { s.push(s[i] + (l.pl === 1 ? 1 : 0)); }); liste.siege = s; }
+    var n = anzahlVor(liste, d);
+    return (liste.siege[n] + BASIS_SIEG * 8) / (n + 8);
   }
 
   // ------------------------------------------------------------------ Modell (Gagnant-Matrix + Markt)
@@ -310,7 +340,7 @@
   }
   function platzPunkte(pl) { return clamp(11 - pl, 1, 10); }
 
-  function bewerte(r) {
+  function bewerte(r, nurRang) { // nurRang: ohne die Platz-Simulation (Rückprüfung braucht nur Reihenfolge und Siegchance)
     var n = r.p.filter(function (p) { return p.st !== "nichtstarter"; }).length;
     var feld = r.p.filter(function (p) { return p.st !== "nichtstarter"; });
     var bb = bodenBuchst(r.boden);
@@ -369,7 +399,7 @@
       if (aufD.length) sBoden = (sBoden * 2 + mean(aufD.map(function (l) { return platzPunkte(l.pl); }))) / 3;
       sBoden = clamp(sBoden, 1, 10);
       // 5 Jockey & Trainer (Siegquote vor diesem Tag, geglättet)
-      var qj = quote(vorher(PERS[p.j], r.d)), qt = quote(vorher(PERS[p.t], r.d));
+      var qj = quoteVor(PERS[p.j], r.d), qt = quoteVor(PERS[p.t], r.d);
       var sPers = clamp(3 + 3.5 * ((qj + qt) / 2) / BASIS_SIEG, 1, 10);
       // 6 Gewicht & HP
       var sGew = 6;
@@ -388,10 +418,16 @@
     var mix = res.map(function (x, i) { return Math.pow(pm[i], a) * Math.pow(x.markt || 1 / res.length, 1 - a); });
     var sm = mix.reduce(function (s, x) { return s + x; }, 0);
     res.forEach(function (x, i) { x.pModell = pm[i]; x.pSieg = mix[i] / sm; });
-    platzWkt(res);
+    erwarteterPlatz(res); if (!nurRang) platzWkt(res);
     var ord = res.slice().sort(function (x, y) { return x.erw - y.erw; });
     ord.forEach(function (x, i) { x.rang = i + 1; });
     return { r: r, res: res, ord: ord, marktArt: marktArt, n: n };
+  }
+
+  // Ø Platz im Plackett-Luce-Modell, genau statt simuliert: Pferd j ist mit w_j / (w_i + w_j) vor Pferd i
+  function erwarteterPlatz(res) {
+    var w = res.map(function (x) { return Math.max(x.pSieg, 1e-6); });
+    res.forEach(function (x, i) { x.erw = 1; for (var j = 0; j < w.length; j++) if (j !== i) x.erw += w[j] / (w[i] + w[j]); });
   }
 
   // Plackett-Luce: Platzwahrscheinlichkeiten durch Simulation (fester Zufall -> gleiche Zahlen bei jedem Aufruf)
@@ -410,7 +446,6 @@
     }
     res.forEach(function (x, i) {
       x.pPos = Array.prototype.map.call(cnt[i], function (c) { return c / SIM; });
-      x.erw = x.pPos.reduce(function (s, q, k) { return s + q * (k + 1); }, 0);
       x.pTop3 = x.pPos.slice(0, 3).reduce(function (s, q) { return s + q; }, 0);
     });
   }
@@ -736,7 +771,7 @@
       '<label class="f">Mindestens Starts<input type="number" id="' + prefix + 'Min" value="3" min="1" style="width:70px"></label><label class="f">Suche<input type="text" id="' + prefix + 'Such"></label>';
     if (prefix === "j") {
       var jl = $("jLand"); jl.value = LAND;
-      jl.onchange = function () { try { localStorage.setItem("pr-land", jl.value); localStorage.removeItem("pr-stadt"); history.replaceState(null, "", "#jockeys"); } catch (e) {} location.reload(); };
+      jl.onchange = function () { try { localStorage.setItem("pr-land", jl.value); localStorage.removeItem("pr-stadt"); history.replaceState(null, "", "#jockeys"); } catch (e) {} neustart(); };
     } else stadtOptionen($(prefix + "Stadt"), true, "");
     function zeige() {
       var b = $(prefix + "Stadt") ? $(prefix + "Stadt").value : "", bo = $(prefix + "Boden").value, min = +$(prefix + "Min").value || 1, q = $(prefix + "Such").value.trim().toLocaleUpperCase("tr");
@@ -880,13 +915,16 @@
     $("rkArt").onchange = rueckZeigen; $("rkStadt").onchange = rueckZeigen;
     wettenLaden(wettenInit);
   }
+  // rechnet in kurzen Häppchen, damit die Seite dabei bedienbar bleibt; Tabelle zeigt zuerst die neuesten Rennen
+  var RK_ZEILEN = 300;
   function rueckZeigen() {
+    var lauf = ++RK_LAUF;
     var art = $("rkArt").value, b = $("rkStadt").value;
     var l = R.filter(function (r) { return r.erg && (art === "alle" || r.prog) && (!b || r.b === b); });
     if (!l.length) { $("rkOut").innerHTML = '<p class="warn">Noch keine passenden gelaufenen Rennen. Sobald zu einem Tagesprogramm (CSV) auch das Ergebnis (PDF) importiert ist, erscheint es hier.</p>'; return; }
     var m = { n: 0, sieg: 0, top3: 0, fav: 0, zufall: 0, ll: 0, llM: 0, roi: 0, roiN: 0, ueber: 0, rangS: 0 }, zeilen = [];
-    l.forEach(function (r) {
-      var e = bewerte(r), s = e.res.find(function (x) { return x.p.pl === 1; });
+    function rechne(r) {
+      var e = bewerte(r, true), s = e.res.find(function (x) { return x.p.pl === 1; });
       if (!s) return;
       var top = e.ord[0], fav = e.res.slice().sort(function (a, c) { return (c.markt || 0) - (a.markt || 0); })[0];
       var ist3 = e.res.filter(function (x) { return x.p.pl && x.p.pl <= 3; }).map(function (x) { return x.p.id; });
@@ -899,15 +937,28 @@
       zeilen.push("<tr>" + td(fmtD(r.d), r.d) + td((FLAGGE[r.land] || "") + " " + esc(BAHN_NAME[r.b]), null, "l") + td((r.nr || "") + ". " + r.z) + td(e.n) +
         td(e.ord.slice(0, 3).map(function (x) { return x.p.nr; }).join(" – ")) + td(r.p.filter(function (p) { return p.pl && p.pl <= 3; }).sort(function (a, c) { return a.pl - c.pl; }).map(function (p) { return p.nr; }).join(" – ")) +
         td(top === s ? '<span class="ok">✅</span>' : '<span class="bad">❌</span>', top === s ? 1 : 0) + td(s.rang, s.rang) + td(pct(s.pSieg, 0), s.pSieg) + td(ueber + "/3", ueber) + "</tr>");
-    });
+    }
+    var i = 0;
+    (function stueck() {
+      if (lauf !== RK_LAUF) return; // inzwischen andere Auswahl
+      var t0 = performance.now();
+      while (i < l.length && performance.now() - t0 < 30) rechne(l[i++]);
+      if (i < l.length) { $("rkOut").innerHTML = '<p class="muted">Rechne ' + i + " / " + l.length + " Rennen</p>"; setTimeout(stueck, 0); return; }
+      zeilen.reverse(); rueckAusgabe(m, zeilen, RK_ZEILEN);
+    })();
+  }
+  function rueckAusgabe(m, zeilen, max) {
+    if (!m.n) { $("rkOut").innerHTML = '<p class="muted">Keine Rennen für diese Auswahl.</p>'; return; }
     $("rkOut").innerHTML = '<div class="tiles">' +
       kachel(m.n, "Rennen geprüft") + kachel(pct(m.sieg / m.n, 0), "Unser Tipp 1 hat gewonnen") + kachel(pct(m.fav / m.n, 0), "Markt-Favorit hat gewonnen") +
       kachel(pct(m.zufall / m.n, 0), "reiner Zufall") + kachel(pct(m.top3 / m.n, 0), "Sieger in unseren Top 3") + kachel((m.ueber / m.n).toFixed(2) + " / 3", "richtige Pferde in den Top 3") +
       kachel((m.rangS / m.n).toFixed(1), "Ø Prognose-Rang des Siegers") + kachel(m.roiN ? pct(m.roi / m.roiN, 0) : "–", "Rendite: 1 TL Ganyan auf Tipp 1") +
       kachel((m.ll / m.n).toFixed(2) + (m.llM ? " / " + (m.llM / m.n).toFixed(2) : ""), "Log-Loss Modell / Markt (kleiner = besser)") + "</div>" +
       (m.n < 100 ? '<p class="warn">Erst ' + m.n + " Rennen: Die Zahlen schwanken noch stark. Aussagekräftig wird es ab etwa 200–300 Rennen.</p>" : "") +
-      '<div class="tablewrap">' + tabelle([["Datum"], ["Bahn", "l"], ["Rennen"], ["Starter"], ["Tipp 1–2–3"], ["Einlauf 1–2–3"], ["Tipp 1 ok"], ["Rang Sieger"], ["Sieg % Sieger"], ["Top 3"]], zeilen) + "</div>";
+      '<div class="tablewrap">' + tabelle([["Datum"], ["Bahn", "l"], ["Rennen"], ["Starter"], ["Tipp 1–2–3"], ["Einlauf 1–2–3"], ["Tipp 1 ok"], ["Rang Sieger"], ["Sieg % Sieger"], ["Top 3"]], zeilen.slice(0, max)) + "</div>" +
+      (zeilen.length > max ? '<p class="hint"><span>Neueste ' + max + " von " + zeilen.length + ' Rennen</span> · <a href="#" id="rkAlle">alle anzeigen</a></p>' : "");
     sortierbar($("rkOut").querySelector("table"));
+    if ($("rkAlle")) $("rkAlle").onclick = function (ev) { ev.preventDefault(); rueckAusgabe(m, zeilen, Infinity); };
   }
   function kachel(v, l) { return '<div class="tile"><div class="v">' + v + '</div><div class="l">' + l + "</div></div>"; }
 
@@ -922,8 +973,8 @@
     var code = zugangscode();
     if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { WET.geladen = true; fertig(); return; }
     Promise.all([
-      binLaden("wetten_rueck.bin", code, false).then(function (d) { WET.r = d; }).catch(function () {}),
-      binLaden("wetten_live.bin", code, true).then(function (d) { WET.l = d; }).catch(function () {})
+      binLaden("wetten_rueck.bin", code).then(function (d) { WET.r = d; }).catch(function () {}),
+      binLaden("wetten_live.bin", code).then(function (d) { WET.l = d; }).catch(function () {})
     ]).then(function () { WET.geladen = true; fertig(); });
   }
   function geld(x, land) {
@@ -1084,7 +1135,7 @@
     if (YO.geladen) { fertig(); return; }
     var code = zugangscode();
     if (location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { YO.geladen = true; fertig(); return; }
-    binLaden("yorum.bin", code, true).then(function (d) { YO.d = d; }).catch(function () {}).then(function () { YO.geladen = true; fertig(); });
+    binLaden("yorum.bin", code).then(function (d) { YO.d = d; }).catch(function () {}).then(function () { YO.geladen = true; fertig(); });
   }
   function eigeneTipps() { try { return JSON.parse(localStorage.getItem("pr-tahmin") || "[]"); } catch (e) { return []; } }
   function alleTipps() { return ((YO.d && YO.d.tipps) || []).concat(eigeneTipps()); }
@@ -1466,7 +1517,7 @@
   // ------------------------------------------------------------------ Land und Stadt oben (gelten für alle Reiter)
   function globalInit() {
     var g = $("gLand"); g.value = LAND;
-    g.onchange = function () { try { localStorage.setItem("pr-land", g.value); localStorage.removeItem("pr-stadt"); } catch (e) {} location.reload(); };
+    g.onchange = function () { try { localStorage.setItem("pr-land", g.value); localStorage.removeItem("pr-stadt"); } catch (e) {} neustart(); };
     var gs = $("gStadt"), alt = ""; try { alt = localStorage.getItem("pr-stadt") || ""; } catch (e) {}
     stadtOptionen(gs, true, alt);
     gs.onchange = function () { try { localStorage.setItem("pr-stadt", gs.value); } catch (e) {} stadtSync(true); };
@@ -1546,5 +1597,5 @@
   if (ht[0] === "stars") ht[0] = "jockeys"; // alter Reiter, jetzt unten auf der Jockeys-Seite
   if (ht[0] && document.getElementById("t-" + ht[0])) zeigeTab(ht[0]);
   }
-  trLaden(function () { deLadenStart(haupt); });
+  allesLaden();
 })();

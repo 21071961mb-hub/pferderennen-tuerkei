@@ -36,17 +36,9 @@ Ohne Code auf dem PC ansehen: nach `hochladen.cmd` die Datei `_site/index.html` 
 
 Die Siegchance mischt Matrix und Markt (AGF, sonst Ganyan). Daraus werden alle Einläufe 4000-mal durchgespielt (Plackett-Luce) → Chance für jeden Platz. Gewichte und Mischung lassen sich auf der Seite einstellen. Es fehlen noch Pace/Laufstil, Sektionalzeiten und Rennberichte. Keine Wettberatung.
 
-## Europa: Was passiert jeden Morgen?
+## Europa-Tabellen (pausiert seit 22.12.2026)
 
-Um 07:00 Uhr (Türkei) bzw. 05:00 Uhr (Deutschland, Winter) läuft die Aufgabe **Tägliche Aktualisierung** (`.github/workflows/taeglich.yml`):
-
-1. **Betfair-Startpreise (BSP)** vom Vortag laden – kostenlos, ohne Login. Länder: GB, IE, FR, US, AU, ZA.
-2. **Ergebnisse über rpscrape** laden – kostenlos, GB, IE, FR. Fällt das aus, läuft der Rest trotzdem weiter.
-3. Daten **prüfen** (`scripts/pruefen.py`).
-4. **Tabellen** unter `auswertung/` neu berechnen.
-5. Änderungen automatisch speichern.
-
-Von Hand starten: Reiter **Actions** → **Tägliche Aktualisierung** → **Run workflow** (optional mit Datum, z. B. um ältere Tage nachzuladen).
+Die Aufgabe **Tägliche Aktualisierung** (`.github/workflows/taeglich.yml`) lief jeden Tag grün durch, holte aber nichts: Betfair sperrt GitHub (HTTP 403), und das Projekt rpscrape ist nicht mehr öffentlich. Der Zeitplan ist deshalb aus, von Hand lässt sie sich noch starten und meldet die Sperre jetzt als Fehler. Die Webseite nutzt diese Tabellen nicht.
 
 ## Tabellen
 
@@ -107,7 +99,22 @@ python scripts/auswertung.py
 | [yenibeygir.com](https://yenibeygir.com), automatisch alle 3 Stunden | Türkei: Programm, Ergebnisse, Form | kostenlos |
 | TJK (tjk.org), von Hand (optional) | Türkei: Programme (CSV) und Ergebnisse (PDF) | kostenlos |
 
-rpscrape liest eine fremde Webseite aus. Deshalb läuft es nur einmal am Tag, und das Repo bleibt privat. Bezahlte Quellen (z. B. The Racing API) kommen erst dazu, wenn alles läuft.
+Betfair und rpscrape liefern zurzeit nichts (siehe „Europa-Tabellen“). Das Repo ist öffentlich: unverschlüsselt gehören hier keine fremden Renndaten hinein.
+
+## Wer startet was? (seit 22.12.2026)
+
+- **Taktgeber ist der PC:** Die Aufgabe `pruefen_pc.ps1` lädt alle 30 Minuten `pruef.bin` hoch. Dieser Push startet sofort „Aktuelle Rennen“, das dann selbst entscheidet: voll, live, tipps oder nur veröffentlichen. GitHubs eigener Zeitplan bleibt als Reserve, lässt aber viele Läufe aus.
+- **Renntag-Wächter:** Startet von selbst ab 2,5 Stunden vor dem ersten Rennen (Türkei, Deutschland, Hongkong) und sieht alle 10 Minuten nach Ergebnissen und fälligen Tipps. Nach 5 h 45 min startet er seinen Nachfolger.
+- **Seite neu bauen** (`seite_neu.yml`): Änderungen in `seite/` gehen ohne PC online. Die Türkei-Tabellen kommen aus der schon veröffentlichten, verschlüsselten Seite.
+- **Veröffentlichen** wird bei einer Störung einmal wiederholt.
+
+## Schnelles Laden
+
+`scripts/stand_schreiben.py` schreibt beim Veröffentlichen `inhalt/stand.json` (Fingerabdruck je Datei). Unveränderte Dateien nimmt der Browser aus seinem Speicher. Zuerst erscheinen die aktuellen Rennen, das Jahres-Archiv folgt danach. Alle Dateien haben denselben Salt, der Schlüssel wird nur einmal berechnet.
+
+## Zugangscode ändern
+
+Doppelklick auf `code_aendern.cmd`. Der neue Code (mindestens 12 Zeichen) wird auf dem PC eingegeben, alle Dateien werden neu verschlüsselt, das GitHub-Secret wird mitgeändert. Danach geben alle einmal den neuen Code ein. Ältere Fassungen in der Git-Geschichte bleiben mit dem alten Code lesbar.
 
 ## Aktuelle Rennen (Türkei + Deutschland)
 

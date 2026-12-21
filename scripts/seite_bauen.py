@@ -2,6 +2,9 @@
 
   python scripts/seite_bauen.py                    # -> _site/ (ohne Zugangscode, nur zum Ansehen auf dem PC)
   SEITEN_CODE=... python scripts/seite_bauen.py online   # -> online/ verschlüsselt (das wird veröffentlicht)
+  SEITEN_CODE=... python scripts/seite_bauen.py erneuern # nur Programm (seite/) tauschen, Türkei-Tabellen aus der
+                                                         # veröffentlichten Seite übernehmen (GitHub, seite_neu.yml)
+  SEITEN_CODE_ALT=... SEITEN_CODE=... python scripts/seite_bauen.py umschluesseln   # neuer Zugangscode (code_aendern.ps1)
 
 Das Repo ist öffentlich. Deshalb werden die TJK-Daten nur auf dem PC verarbeitet; zu GitHub kommt
 nur die verschlüsselte Seite im Ordner online/ (hochladen.ps1 erledigt alles).
@@ -12,7 +15,6 @@ und die Rückprüfung an gelaufenen Rennen. Hier werden nur die Daten zusammenge
 from __future__ import annotations
 
 import datetime as dt
-import gzip
 import json
 import os
 import re
@@ -22,10 +24,11 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 from common import ROOT, SCHEMA, lese_csv
+from de_aktuell import RUNDEN, SALZ, entschluesseln, verschluesseln  # noqa: F401
 
 SEITE = ROOT / "seite"
-ZIEL = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "_site")
-RUNDEN = 600_000
+BEFEHL = sys.argv[1] if len(sys.argv) > 1 else "_site"
+ZIEL = ROOT / ("online" if BEFEHL in ("erneuern", "umschluesseln") else BEFEHL)
 
 
 def alle(tabelle: str, land: str = "TR") -> list[dict]:
@@ -102,31 +105,52 @@ def daten_bauen() -> dict:
             "namen": personen}
 
 
-def verschluesseln(text: str, code: str) -> bytes:
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-
-    salt, iv = os.urandom(16), os.urandom(12)
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
-    return b"FB1" + salt + iv + AESGCM(key).encrypt(iv, gzip.compress(text.encode("utf-8"), 9), None)
-
-
 def code_passt(blob: bytes, code: str) -> bool:
     """True, wenn sich eine verschlüsselte Datei (FB1-Format) mit diesem Code öffnen lässt."""
-    from cryptography.hazmat.primitives import hashes
-    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-
     if blob[:3] != b"FB1":
         return False
-    salt, iv = blob[3:19], blob[19:31]
-    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=RUNDEN).derive(code.encode())
     try:
-        AESGCM(key).decrypt(iv, blob[31:], None)
+        entschluesseln(blob, code)
         return True
     except Exception:
         return False
+
+
+def daten_aus_seite(html: str) -> dict:
+    """window.DATEN (Türkei-Tabellen vom PC) aus einer fertigen Seite herauslesen."""
+    m = re.search(r"<script>\nwindow\.DATEN=(.*?);\n</script>", html, flags=re.S)
+    if not m:
+        raise SystemExit("In der veröffentlichten Seite wurden keine Türkei-Tabellen gefunden. Nichts geändert.")
+    return json.loads(m.group(1).replace("<\\/script", "</script"))
+
+
+def salz_angleichen(code: str) -> None:
+    """Große Dateien, die kein Lauf neu schreibt, auf den gemeinsamen Salt bringen (Browser rechnet den Schlüssel nur einmal)."""
+    for n in ("tr_archiv.bin", "wetten_rueck.bin"):
+        f = ROOT / "online" / "inhalt" / n
+        if f.exists() and f.read_bytes()[3:19] != SALZ:
+            f.write_bytes(verschluesseln(entschluesseln(f.read_bytes(), code), code))
+            print("Neu verschlüsselt:", n)
+
+
+def umschluesseln(alt: str, neu: str) -> int:
+    """Alle Dateien vom alten auf den neuen Zugangscode umstellen: erst alles öffnen, dann erst schreiben."""
+    if not alt or not neu:
+        print("SEITEN_CODE_ALT und SEITEN_CODE werden gebraucht."); return 1
+    if len(neu) < 12:
+        print("Der neue Zugangscode muss mindestens 12 Zeichen haben. Nichts geändert."); return 1
+    dateien = sorted((ROOT / "online" / "inhalt").glob("*.bin"))
+    try:
+        texte = {f: entschluesseln(f.read_bytes(), alt) for f in dateien}
+    except Exception:
+        print("Der bisherige Zugangscode passt nicht zu allen Dateien. Nichts geändert."); return 1
+    fertig = {f: verschluesseln(txt, neu) for f, txt in texte.items()}
+    for f, b in fertig.items():
+        assert entschluesseln(b, neu) == texte[f]
+    for f, b in fertig.items():
+        f.write_bytes(b)
+    print(f"{len(fertig)} Dateien auf den neuen Zugangscode umgestellt.")
+    return 0
 
 
 def code_pruefen(code: str) -> bool:
@@ -138,7 +162,16 @@ def code_pruefen(code: str) -> bool:
 
 
 def main() -> int:
-    daten = daten_bauen()
+    code = os.environ.get("SEITEN_CODE", "")
+    if BEFEHL == "umschluesseln":
+        return umschluesseln(os.environ.get("SEITEN_CODE_ALT", ""), code)
+    if BEFEHL == "erneuern":
+        if not code:
+            print("Kein SEITEN_CODE."); return 1
+        daten = daten_aus_seite(entschluesseln((ZIEL / "inhalt" / "seite.bin").read_bytes(), code))
+        salz_angleichen(code)
+    else:
+        daten = daten_bauen()
     n_r = len(daten["rennen"])
     if n_r == 0:
         print("Keine Rennen – Seite wird nicht gebaut.")
@@ -146,14 +179,12 @@ def main() -> int:
     html = (SEITE / "index.html").read_text(encoding="utf-8")
     js = (SEITE / "app.js").read_text(encoding="utf-8")
     daten_js = "window.DATEN=" + json.dumps(daten, ensure_ascii=False, separators=(",", ":")) + ";"
-    # Deutschland (aktuelle Rennen): letzter lokaler Stand als Startwert; online lädt die Seite inhalt/de.bin nach
-    de_pfad = ROOT / "daten" / "DE" / "aktuell.json"
-    de_js = "window.DE_AKTUELL=" + (de_pfad.read_text(encoding="utf-8").strip() if de_pfad.exists() else "null") + ";"
-    hk_pfad = ROOT / "daten" / "HK" / "aktuell.json"   # Hongkong (scripts/hk_aktuell.py ohne --bin)
-    de_js += "\nwindow.HK_AKTUELL=" + (hk_pfad.read_text(encoding="utf-8").strip() if hk_pfad.exists() else "null") + ";"
-    # Türkei automatisch (yenibeygir.com): lokaler Stand als Startwert; online lädt die Seite inhalt/tr.bin nach
-    tr_pfad = ROOT / "daten" / "TR_AKTUELL" / "aktuell.json"
-    de_js += "\nwindow.TR_AKTUELL=" + (tr_pfad.read_text(encoding="utf-8").strip() if tr_pfad.exists() else "null") + ";"
+    # Aktuelle Rennen: online lädt die Seite inhalt/tr.bin, de.bin, hk.bin selbst. Nur die lokale Vorschau ohne Code bekommt
+    # sie eingebettet (sonst würde jeder Besucher dieselben Daten doppelt laden).
+    de_js = ""
+    for name, ordner in (("DE_AKTUELL", "DE"), ("HK_AKTUELL", "HK"), ("TR_AKTUELL", "TR_AKTUELL")):
+        f = ROOT / "daten" / ordner / "aktuell.json"
+        de_js += f"window.{name}=" + (f.read_text(encoding="utf-8").strip() if not code and f.exists() else "null") + ";\n"
     # Jahres-Archiv: online kommt es aus inhalt/tr_archiv.bin; nur die lokale Vorschau ohne Code bekommt es eingebettet
     archiv_roh = ROOT / "daten" / "TR_AKTUELL" / "archiv_roh.json"
     if not os.environ.get("SEITEN_CODE") and archiv_roh.exists():
@@ -177,7 +208,6 @@ def main() -> int:
         assert html.count(alt) == 1, alt
         html = html.replace(alt, "<script>\n" + neu.replace("</script", "<\\/script") + "\n</script>")
 
-    code = os.environ.get("SEITEN_CODE", "")
     if code and not code_pruefen(code):
         print("ABBRUCH: Der Zugangscode passt nicht zu den Dateien, die schon online liegen "
               "(falscher Code in SEITEN_CODE?). Es wurde nichts verändert.")
@@ -186,7 +216,6 @@ def main() -> int:
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
     behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "hk.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin")
                 if (ZIEL / "inhalt" / n).exists()}
-    code = os.environ.get("SEITEN_CODE", "")
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt
         print("Für online/ ist ein Zugangscode nötig (SEITEN_CODE). Abbruch, damit nichts unverschlüsselt hochgeladen wird.")
         return 1
@@ -198,14 +227,12 @@ def main() -> int:
         else:
             kind.unlink()
     if code:
-        stand = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%d%H%M")
         (ZIEL / "inhalt").mkdir()
         (ZIEL / "inhalt" / "seite.bin").write_bytes(verschluesseln(html, code))
         for n, inhalt in behalten.items():
             (ZIEL / "inhalt" / n).write_bytes(inhalt)
         huelle = (SEITE / "huelle.html").read_text(encoding="utf-8")
-        huelle = (huelle.replace("%%TITEL%%", "Pferderennen-Statistik")
-                  .replace("%%DATEI%%", f"inhalt/seite.bin?v={stand}").replace("%%RUNDEN%%", str(RUNDEN)))
+        huelle = huelle.replace("%%TITEL%%", "Pferderennen-Statistik").replace("%%RUNDEN%%", str(RUNDEN))
         (ZIEL / "index.html").write_text(huelle, encoding="utf-8")
         print("Seite verschlüsselt (Zugangscode aus SEITEN_CODE).")
     else:

@@ -67,6 +67,9 @@
     ["Deutschland", "Almanya", "Germany"],
     ["Zeitraum", "Zaman", "Period"],
     ["Heute", "Bugün", "Today"],
+    ["⏳ Das Jahres-Archiv lädt noch. Prognosen und Statistiken sind bis dahin vorläufig.", "⏳ Yıllık arşiv hâlâ yükleniyor. O zamana kadar tahminler ve istatistikler geçicidir.", "⏳ The one-year archive is still loading. Until then, predictions and statistics are provisional."],
+    ["⚠ Nicht geladen:", "⚠ Yüklenemedi:", "⚠ Not loaded:"],
+    ["Bitte Internet prüfen und Seite neu laden.", "İnterneti kontrol edip sayfayı yenile.", "Check your internet and reload the page."],
     ["← Übersicht", "← Genel bakış", "← Overview"],
     ["✓ 2 Quellen", "✓ 2 kaynak", "✓ 2 sources"],
     ["⚠ Abweichung", "⚠ Fark var", "⚠ Mismatch"],
@@ -387,6 +390,8 @@
       "Earnings = prize money of the horses (not the jockey's or trainer's share). Turkey: 1st prize from the programme (without bonuses), places 2–5 calculated per TJK regulation Article 58(2) (40 / 20 / 10 / 5 % of the 1st prize, as in the TJK programme files; marked *). Germany: real amounts from deutscher-galopp.de. TL and € are never added together."]
   ];
   var REGELN = [
+    [/^Rechne (\d+) \/ (\d+) Rennen$/, "Hesaplanıyor: $1 / $2 koşu", "Calculating $1 / $2 races"],
+    [/^Neueste (\d+) von (\d+) Rennen$/, "$2 koşudan en yeni $1", "Newest $1 of $2 races"],
     [/^Log-Loss des Siegers \(kleiner = besser\) und wie oft unser Tipp 1 gewonnen hat\. Training: Rennen vor (\S+), Test: ab (\S+)\. Nur eine Änderung, die im Training UND im Test besser ist \(grün\), ist ein echter Hinweis – alles andere ist wahrscheinlich Überanpassung \(das Modell lernt den Zufall der Vergangenheit\)\. Zum Vergleich der Markt \(Ganyan-Schlussquote, vor dem Rennen nicht bekannt\): Training (\S+) \/ (\S+ %), Test (\S+) \/ (\S+ %)\.$/,
       "Kazananın log-loss değeri (küçük = iyi) ve 1. tahminimizin ne sıklıkla kazandığı. Eğitim: $1 öncesi koşular, test: $2 ve sonrası. Sadece hem eğitimde HEM testte daha iyi olan bir değişiklik (yeşil) gerçek bir ipucudur – gerisi büyük ihtimalle aşırı uyumdur (model geçmişin tesadüflerini öğrenir). Karşılaştırma için piyasa (son ganyan oranı, yarıştan önce bilinmez): eğitim $3 / $4, test $5 / $6.",
       "Log loss of the winner (lower = better) and how often our pick 1 won. Training: races before $1, test: from $2. Only a change that is better in training AND in test (green) is a real hint – everything else is probably overfitting (the model learns past chance). For comparison the market (final win odds, not known before the race): training $3 / $4, test $5 / $6."],

@@ -1,0 +1,51 @@
+# Baut die Seite neu, sobald sich ihr Programm (Ordner seite/) auf main ändert. Der PC wird dafür nicht gebraucht:
+# die Türkei-Tabellen vom PC werden aus der schon veröffentlichten, verschlüsselten Seite übernommen und nur im
+# Arbeitsspeicher des Laufs entschlüsselt. Ins Repository kommt wieder nur die verschlüsselte Seite.
+name: Seite neu bauen
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "seite/**"
+      - "scripts/seite_bauen.py"
+      - ".github/workflows/seite_neu.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: seite-neu
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SEITEN_CODE: ${{ secrets.SEITEN_CODE }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install --quiet cryptography
+      - name: Neu bauen
+        run: |
+          if [ -z "$SEITEN_CODE" ]; then echo "::error::Secret SEITEN_CODE fehlt"; exit 1; fi
+          python scripts/seite_bauen.py erneuern
+          ls -l online/inhalt
+      - name: Speichern und veröffentlichen
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
+          git add online
+          git commit -m "Seite neu gebaut (Programm aktualisiert)" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && ok=1 && break; sleep $((i * 5)); done
+          [ "${ok:-0}" = 1 ] || { echo "::error::Push nicht möglich"; exit 1; }
+          gh workflow run tuerkei.yml --ref main

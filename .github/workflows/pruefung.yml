@@ -24,3 +24,9 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Datenprüfung
         run: python scripts/pruefen.py
+      - name: Seite und Skripte (Schreibfehler)
+        run: |
+          for f in seite/*.js; do node --check "$f"; done
+          node tests/zeit_test.js
+          node tests/modell_schnell_test.js
+          pwsh -NoProfile -Command '$n=0; Get-ChildItem *.ps1 | ForEach-Object { $e=$null; [void][System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$null, [ref]$e); $e | ForEach-Object { Write-Host $_; $n++ } }; exit $n'
