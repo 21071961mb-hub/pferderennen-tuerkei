@@ -105,7 +105,7 @@
   };
   var laden = window.PR_HOLEN("seite.bin");
   laden.catch(function () {});
-  ["tr.bin", "de.bin", "hk.bin", "pruef.bin"].forEach(function (d) { window.PR_HOLEN(d).catch(function () {}); }); // schon mitladen
+  ["tr.bin", "de.bin", "hk.bin", "us.bin", "pruef.bin"].forEach(function (d) { window.PR_HOLEN(d).catch(function () {}); }); // schon mitladen
 
   function oeffnen(code, merken) {
     $("go").disabled = true; msg(L[4], "ok");

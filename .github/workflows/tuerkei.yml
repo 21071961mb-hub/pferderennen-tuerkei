@@ -30,8 +30,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: main             # immer der neueste Stand, nie einen älteren veröffentlichen
+      - name: "USA: privates Projekt dazuholen"
+        id: usp
+        if: vars.USA_AKTIV == '1'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/pferderennen-usa
+          ssh-key: ${{ secrets.USA_DEPLOY_KEY }}
+          path: us_privat
       - name: Nur verschlüsselte Seite veröffentlichen
         run: |
+          # USA: verschlüsselte Datei aus dem privaten Projekt nur auf die Webseite, nie ins Repository (.gitignore)
+          if [ -f us_privat/webseite/us.bin ]; then cp us_privat/webseite/us.bin online/inhalt/us.bin; fi
           python3 scripts/stand_schreiben.py
           test -f online/inhalt/seite.bin || { echo "::error::online/ enthält keine verschlüsselte Seite"; exit 1; }
           if grep -q "window.DATEN" online/index.html; then echo "::error::online/index.html ist unverschlüsselt"; exit 1; fi

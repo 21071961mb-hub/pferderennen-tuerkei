@@ -20,5 +20,10 @@ daten/YORUM/
 tests/fixtures/hk/
 daten/HK/
 
+# USA: SportStatsAPI. Die Daten liegen nur im privaten Projekt pferderennen-usa, auch verschlüsselt nie hier
+daten/US/
+online/inhalt/us.bin
+us_privat/
+
 # entsteht beim Veröffentlichen (scripts/stand_schreiben.py)
 online/inhalt/stand.json

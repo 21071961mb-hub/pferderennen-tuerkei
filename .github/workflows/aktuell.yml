@@ -3,6 +3,10 @@
 #   Deutschland: Starterlisten und Ergebnisse von deutscher-galopp.de -> online/inhalt/de.bin
 #   Hongkong:    Rennprogramm, Ergebnisse und Toto-Dividenden von racing.hkjc.com -> online/inhalt/hk.bin
 #                (keine robots.txt-Sperre, kein Abrufverbot im HKJC-Disclaimer; 1 Seite / 3 s; Ergebnisse im vollen Lauf)
+#   USA (Testphase, gratis): heutige Karten von SportStatsAPI. Nur wenn die Repository-Variable USA_AKTIV den Wert 1 hat.
+#                Die Daten liegen im privaten Projekt pferderennen-usa (webseite/us.bin), nie in diesem öffentlichen.
+#                Höchstens zweimal am Tag etwas zu tun. Braucht SPORTSTATS_KEY und USA_DEPLOY_KEY (Schreibschlüssel nur
+#                für pferderennen-usa).
 #   Virtuelle Wetten: Tipps für heute/morgen festschreiben (einmal, nie ändern) -> online/inhalt/wetten_live.bin,
 #                     Fingerabdruck öffentlich in tipps/siegel.csv
 # beides mit dem Zugangscode verschlüsselt, danach wird die Seite neu veröffentlicht.
@@ -73,6 +77,35 @@ jobs:
       - name: Werkzeuge
         if: steps.code.outputs.ok == '1'
         run: pip install --quiet requests beautifulsoup4 cryptography
+      - name: "USA: privates Projekt dazuholen"
+        id: usp
+        if: steps.code.outputs.ok == '1' && vars.USA_AKTIV == '1'
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/pferderennen-usa
+          ssh-key: ${{ secrets.USA_DEPLOY_KEY }}
+          path: us_privat
+      - name: USA holen (nur wenn fällig)
+        id: usa
+        if: steps.usp.outcome == 'success'
+        continue-on-error: true
+        timeout-minutes: 9
+        env:
+          SPORTSTATS_KEY: ${{ secrets.SPORTSTATS_KEY || secrets.SPORTSTAT_KEY || secrets.SPORTSTATY_KEY }}
+          US_ERGEBNISSE: ${{ vars.US_ERGEBNISSE }}
+        run: |
+          # Erst prüfen, ob gespeichert werden darf: sonst würde jeder Start wieder Abrufe verbrauchen
+          git -C us_privat push --dry-run -q origin HEAD:main
+          python scripts/us_aktuell.py --bin us_privat/webseite/us.bin
+          cd us_privat
+          git add webseite
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "US-Karten für die Webseite"
+          for i in 1 2 3; do git push -q origin HEAD:main && exit 0; sleep $((i * 5)); git pull -q --rebase origin main; done
+          echo "::error::USA: Speichern im privaten Projekt nicht möglich"; exit 1
       - name: Festschreiben fällig? (2 h bis 20 min vor dem 1. Rennen einer Stadt)
         id: faellig
         if: steps.code.outputs.ok == '1'
@@ -162,10 +195,12 @@ jobs:
       - name: Veröffentlichen? (neue Daten von diesem Lauf oder vom PC)
         id: pub
         if: steps.code.outputs.ok == '1'
-        run: if [ "${{ steps.speichern.outputs.geaendert }}" = "1" ] || [ "${{ github.event_name }}" = "push" ]; then echo "ja=1" >> "$GITHUB_OUTPUT"; fi
+        run: if [ "${{ steps.speichern.outputs.geaendert }}" = "1" ] || [ "${{ steps.usa.outputs.neu }}" = "1" ] || [ "${{ github.event_name }}" = "push" ]; then echo "ja=1" >> "$GITHUB_OUTPUT"; fi
       - name: Nur verschlüsselte Seite veröffentlichen
         if: steps.pub.outputs.ja == '1'
         run: |
+          # USA: verschlüsselte Datei aus dem privaten Projekt nur auf die Webseite, nie ins Repository (.gitignore)
+          if [ -f us_privat/webseite/us.bin ]; then cp us_privat/webseite/us.bin online/inhalt/us.bin; fi
           python scripts/stand_schreiben.py
           test -f online/inhalt/seite.bin || { echo "::error::online/ enthält noch keine Seite (erst hochladen.ps1 auf dem PC starten)"; exit 1; }
           if grep -q "window.DATEN" online/index.html; then echo "::error::online/index.html ist unverschlüsselt"; exit 1; fi

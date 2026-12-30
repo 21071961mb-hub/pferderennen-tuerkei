@@ -182,7 +182,7 @@ def main() -> int:
     # Aktuelle Rennen: online lädt die Seite inhalt/tr.bin, de.bin, hk.bin selbst. Nur die lokale Vorschau ohne Code bekommt
     # sie eingebettet (sonst würde jeder Besucher dieselben Daten doppelt laden).
     de_js = ""
-    for name, ordner in (("DE_AKTUELL", "DE"), ("HK_AKTUELL", "HK"), ("TR_AKTUELL", "TR_AKTUELL")):
+    for name, ordner in (("DE_AKTUELL", "DE"), ("HK_AKTUELL", "HK"), ("US_AKTUELL", "US"), ("TR_AKTUELL", "TR_AKTUELL")):
         f = ROOT / "daten" / ordner / "aktuell.json"
         de_js += f"window.{name}=" + (f.read_text(encoding="utf-8").strip() if not code and f.exists() else "null") + ";\n"
     # Jahres-Archiv: online kommt es aus inhalt/tr_archiv.bin; nur die lokale Vorschau ohne Code bekommt es eingebettet
