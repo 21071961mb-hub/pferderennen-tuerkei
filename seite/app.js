@@ -1143,7 +1143,7 @@
       '<div class="tablewrap">' + tabelle([["Renntag"], ["Land"], ["Stadt", "l"], ["festgeschrieben (UTC)"], ["1. Rennen"], ["Wetten"], ["Fingerabdruck", "l"]], z) + "</div>";
   }
 
-  // ------------------------------------------------------------------ Tab: Tipps / Yorumcular
+  // ------------------------------------------------------------------ Tab: Expertentipps
   // Daten: inhalt/yorum.bin (scripts/yorum_aktuell.py, alle 3 Stunden) bzw. lokal window.YORUM_AKTUELL.
   // Unabhängige Quellen für den Konsens (je gleiches Gewicht): İstinye (alle Rubriken zusammen = EINE Quelle),
   // BANKOCU (Modell) und yenibeygir (beste Kuponcus + Masse aller Kupons zusammen = EINE Quelle).
@@ -1231,7 +1231,7 @@
     var detail = tipps.map(function (t) { return "<tr>" + td(esc(t.y), null, "l") + td(esc(t.p.join(" – ")), null, "l") + td(esc((t.banko || []).join(", ")) || "–") + td(esc((t.s || []).join(", ")) || "–") + td(esc(t.q || "eigene"), null, "l") + "</tr>"; });
     return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + (r.nr || "") + ". Koşu" + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + nQ + " unabhängige Quellen</span>" + (M ? "<span>" + M.n + " Kupons (Masse)</span>" : "") + "</div>" +
       '<div class="tablewrap">' + tabelle(kopf, zeilen.map(function (z) { return z.html; })) + "</div>" +
-      '<details style="margin:8px 12px"><summary>Alle Tipps einzeln (' + tipps.length + ")</summary>" + '<div class="tablewrap">' + tabelle([["Yorumcu", "l"], ["Pferde", "l"], ["Banko"], ["Sürpriz"], ["Quelle", "l"]], detail) + "</div></details></div>";
+      '<details style="margin:8px 12px"><summary>Alle Tipps einzeln (' + tipps.length + ")</summary>" + '<div class="tablewrap">' + tabelle([["Experte", "l"], ["Pferde", "l"], ["Banko"], ["Sürpriz"], ["Quelle", "l"]], detail) + "</div></details></div>";
   }
   // Rangliste: wie oft stand der Sieger im Tipp? (aus dem Archiv, nur gelaufene Rennen)
   function yorumRangliste(land) {
@@ -1245,8 +1245,8 @@
       if (t.banko && t.banko.length) { o.bn++; if (t.banko.indexOf(s) >= 0) o.bh++; }
     });
     var ks = Object.keys(st).sort(function (a, b) { return st[b].h / st[b].n - st[a].h / st[a].n || st[b].n - st[a].n; });
-    var html = '<div class="card"><h2>Rangliste der Yorumcular</h2><p class="hint">Gezählt werden nur gelaufene Rennen mit Ergebnis. Treffer = Sieger stand im Tipp. Wer viele Pferde nennt, trifft leichter: darum „Ø Pferde“ mitlesen. Unter 20 Rennen ist die Quote noch Zufall.</p>';
-    html += ks.length ? '<div class="tablewrap">' + tabelle([["#"], ["Yorumcu", "l"], ["Rennen"], ["Treffer"], ["Trefferquote"], ["Ø Pferde"], ["Banko"], ["Banko-Treffer"]], ks.map(function (k, i) {
+    var html = '<div class="card"><h2>Rangliste der Experten</h2><p class="hint">Gezählt werden nur gelaufene Rennen mit Ergebnis. Treffer = Sieger stand im Tipp. Wer viele Pferde nennt, trifft leichter: darum „Ø Pferde“ mitlesen. Unter 20 Rennen ist die Quote noch Zufall.</p>';
+    html += ks.length ? '<div class="tablewrap">' + tabelle([["#"], ["Experte", "l"], ["Rennen"], ["Treffer"], ["Trefferquote"], ["Ø Pferde"], ["Banko"], ["Banko-Treffer"]], ks.map(function (k, i) {
       var o = st[k]; return "<tr" + (o.n < 20 ? ' class="muted"' : "") + ">" + td(i + 1) + td(esc(k), null, "l") + td(o.n) + td(o.h) + td(pct(o.h / o.n, 0), o.h / o.n) + td((o.pf / o.n).toFixed(1), o.pf / o.n) + td(o.bn) + td(o.bn ? pct(o.bh / o.bn, 0) : "–", o.bn ? o.bh / o.bn : -1) + "</tr>";
     })) + "</div>" : '<p class="muted">Noch keine gelaufenen Rennen mit Tipps im Archiv.</p>';
     var B = (land === "tr" && YO.d && YO.d.besten) || [];
@@ -1275,7 +1275,7 @@
     };
   }
 
-  // ------------------------------------------------------------------ Tipps / Yorumcular: alle Länder außer Türkei
+  // ------------------------------------------------------------------ Expertentipps: alle Länder außer Türkei
   // Die Tippgeber stehen in tippgeber.js (Namen + Links). Mit auto: 1 kommen ihre Tipps automatisch aus inhalt/tipps.bin, die
   // übrigen Seiten verbieten das Kopieren oder die Regel ist unklar: nur Link. Eigene Tipps bleiben auf dem Gerät ("pr-tahmin").
   function tx(de, tr, en) { return { tr: tr, en: en }[window.SPRACHE] || de; }
@@ -1385,8 +1385,8 @@
       var wahl = YO.nr && tag.filter(function (r) { return r.nr === YO.nr; })[0] || naechst || tag[0];
       html += '<div class="card akKopf"><div class="ortKopf">' + ortDatum(tag[0]) + "</div>" + rennKnoepfe(tag, wahl, YO.alle, naechst) + "</div>";
       (YO.alle ? tag : [wahl]).forEach(function (r) { html += tgRennen(r, tipps.filter(function (t) { return t.nr === r.nr; })); });
-    } else html += '<div class="card">' + tx("Für dieses Land gibt es gerade keine Tipps und keine Rennkarte. Die Tippgeber findest du unten.",
-      "Bu ülke için şu anda tahmin ve koşu programı yok. Yorumcular aşağıda.", "There are no tips and no race card for this country right now. The pundits are listed below.") + "</div>";
+    } else html += '<div class="card">' + tx("Für dieses Land gibt es gerade keine Tipps und keine Rennkarte. Die Experten findest du unten.",
+      "Bu ülke için şu anda tahmin ve koşu programı yok. Uzmanlar aşağıda.", "There are no tips and no race card for this country right now. The experts are listed below.") + "</div>";
     html += tgListe(land) + (land === "us" && !D.usErg ? "" : yorumRangliste(land));
     if (R.some(function (r) { return r.b === b && r.d === d && r.nr; })) html += tgEintragen(land, eigene);
     $("yOut").innerHTML = html;
@@ -1405,17 +1405,17 @@
         z.platz.map(function (x) { return td(x ? (x === 1 ? '<span class="pill pA">1.</span>' : x + ".") : "", x || 99); }).join("") +
         (r.ohneKarte ? "" : td(c == null ? "–" : pct(c, 0), c == null ? -1 : c)) + (r.erg ? td(z.p.pl ? "<b>" + z.p.pl + "</b>" : "–", z.p.pl || 99) : "") + "</tr>";
     });
-    return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + rennLabel(r) + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + n + " " + tx("Tippgeber", "yorumcu", "pundits") + "</span>" +
+    return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + rennLabel(r) + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + n + " " + tx("Experten", "uzman", "experts") + "</span>" +
       (r.land === "us" && (!r.ohneKarte || r.z) ? '<span class="small">' + US_LINK + "</span>" : "") + "</div>" + (r.ohneKarte ? '<p class="hint" style="margin:8px 12px">' + tx("Die Startkarte fehlt noch. Gezeigt werden nur die genannten Pferde; Nichtstarter sind noch nicht geprüft.", "Koşu programı henüz yok. Yalnızca adı geçen atlar gösteriliyor; koşmayan atlar henüz kontrol edilmedi.", "The race card is not here yet. Only the named horses are shown; non-runners are not checked yet.") + "</p>" : "") +
       '<div class="tablewrap">' + tabelle(kopf, zeilen) + "</div></div>";
   }
   function tgEintragen(land, tipps) {
     var frei = (window.TIPPGEBER[land] || []).filter(function (t) { return t.regel !== "nein" && !t.auto; });
     return '<div class="card"><details' + (tipps.length ? " open" : "") + '><summary>' + tx("Zusätzlich von Hand eintragen (nicht nötig)", "Ayrıca elle gir (gerekli değil)", "Also enter by hand (not needed)") + '</summary><p class="hint">' +
-      tx("Seite des Tippgebers öffnen, Tippgeber wählen und je Rennen eine Zeile schreiben: Rennen, Doppelpunkt, Startnummern in seiner Reihenfolge, z. B. „1: 4-3-6-7“. Alles bleibt nur auf diesem Gerät.",
-        "Yorumcunun sayfasını aç, yorumcuyu seç ve her koşu için bir satır yaz: koşu, iki nokta, onun sırasıyla at numaraları, örn. „1: 4-3-6-7“. Her şey yalnızca bu cihazda kalır.",
-        "Open the pundit's page, choose the pundit and write one line per race: race, colon, horse numbers in their order, e.g. “1: 4-3-6-7”. Everything stays on this device only.") + "</p>" +
-      '<div class="row"><label class="f">' + tx("Tippgeber", "Yorumcu", "Pundit") + '<select id="tgWer">' + frei.map(function (t) { return '<option value="' + esc(t.n) + '">' + esc(t.n) + "</option>"; }).join("") +
+      tx("Seite des Experten öffnen, Experten wählen und je Rennen eine Zeile schreiben: Rennen, Doppelpunkt, Startnummern in seiner Reihenfolge, z. B. „1: 4-3-6-7“. Alles bleibt nur auf diesem Gerät.",
+        "Uzmanın sayfasını aç, uzmanı seç ve her koşu için bir satır yaz: koşu, iki nokta, onun sırasıyla at numaraları, örn. „1: 4-3-6-7“. Her şey yalnızca bu cihazda kalır.",
+        "Open the expert's page, choose the expert and write one line per race: race, colon, horse numbers in their order, e.g. “1: 4-3-6-7”. Everything stays on this device only.") + "</p>" +
+      '<div class="row"><label class="f">' + tx("Experte", "Uzman", "Expert") + '<select id="tgWer">' + frei.map(function (t) { return '<option value="' + esc(t.n) + '">' + esc(t.n) + "</option>"; }).join("") +
       '<option value="">' + tx("Mein eigener Tipp", "Kendi tahminim", "My own tip") + "</option></select></label></div>" +
       '<textarea id="tgText" rows="5" style="width:100%;max-width:420px;margin-top:8px;font-size:14px" placeholder="1: 4-3-6-7"></textarea><div class="row" style="margin-top:8px"><button id="tgOk">Speichern</button>' +
       (tipps.length ? ' <button class="sec" id="tgWeg">' + tx("Eingetragene Tipps dieses Renntags löschen", "Bu yarış gününün girilen tahminlerini sil", "Delete the entered tips of this race day") + "</button>" : "") + '</div><p class="hint" id="tgMeld"></p></details></div>';
@@ -1442,13 +1442,13 @@
   function tgListe(land) {
     var l = window.TIPPGEBER[land] || [], auto = l.filter(function (t) { return t.auto; }), rest = l.filter(function (t) { return !t.auto; });
     function tab(x) {
-      return '<div class="tablewrap">' + tabelle([["#"], [tx("Tippgeber", "Yorumcu", "Pundit"), "l"], [tx("Wo", "Nerede", "Where"), "l"], [tx("Seite", "Site", "Site"), "l"], [tx("Kosten", "Ücret", "Cost")], [tx("Kopieren", "Kopyalama", "Copying")], [tx("Art", "Tür", "Type")]], x.map(function (t, i) {
+      return '<div class="tablewrap">' + tabelle([["#"], [tx("Experte", "Uzman", "Expert"), "l"], [tx("Wo", "Nerede", "Where"), "l"], [tx("Seite", "Site", "Site"), "l"], [tx("Kosten", "Ücret", "Cost")], [tx("Kopieren", "Kopyalama", "Copying")], [tx("Art", "Tür", "Type")]], x.map(function (t, i) {
         return "<tr>" + td(i + 1) + td('<a href="' + esc(t.u) + '" target="_blank" rel="noopener"><b>' + esc(t.n) + "</b></a>", null, "l") + td(esc(t.o) + (t.saison ? ' <span class="muted">(' + tx("nur in der Saison", "yalnızca sezonda", "in season only") + ")</span>" : ""), null, "l") + td(esc(t.s), null, "l") +
           td(t.geld ? tx("bezahlt", "ücretli", "paid") : tx("gratis", "ücretsiz", "free")) + td(t.regel === "nein" ? tx("verboten", "yasak", "forbidden") : t.regel === "privat" ? tx("nur privat", "yalnızca özel", "private only") : tx("nicht geklärt", "net değil", "not clear")) +
           td(t.art === "modell" ? tx("Computer", "Bilgisayar", "Computer") : t.art ? tx("Mensch", "İnsan", "Human") : "–") + "</tr>";
       })) + "</div>";
     }
-    return '<div class="card"><h2>' + tx("Tippgeber", "Yorumcular", "Pundits") + " · " + esc(lName(land)) + "</h2>" +
+    return '<div class="card"><h2>' + tx("Experten", "Uzmanlar", "Experts") + " · " + esc(lName(land)) + "</h2>" +
       (auto.length ? "<h3>" + tx("Kommen automatisch", "Otomatik gelenler", "Loaded automatically") + " (" + auto.length + ")</h3>" + tab(auto) : "") +
       (rest.length ? '<details style="margin-top:10px"><summary>' + tx("Nur zum Selberlesen", "Yalnızca okumak için", "Read only, on their own site") + " (" + rest.length + ')</summary><p class="hint">' +
         tx("Diese Tipps laden wir nicht: Die Seite verbietet das Kopieren, oder wir konnten die Regel nicht klären. Name antippen, um die Seite zu öffnen.",

@@ -1,4 +1,4 @@
-/* Tippgeber (Yorumcular) je Land für den Reiter "Tipps / Yorumcular". Nur Namen und Links, keine fremden Tipps.
+/* Tippgeber (Yorumcular) je Land für den Reiter "Expertentipps". Nur Namen und Links, keine fremden Tipps.
    Neues Land (z. B. fr, gb, es, br): hier eine Liste unter seinem Kürzel ergänzen. Der Reiter zeigt es an, sobald das Land
    in app.js (LAENDER, LINFO) eingetragen ist und Rennen hat. Die Türkei hat ihren eigenen, automatischen Teil (yorum.bin).
 
@@ -37,7 +37,7 @@ window.TIPPGEBER = {
     { n: "John Pinder", s: "In The Money", u: "https://inthemoneypodcast.com/category/blog/gulfstream-park/", o: "Gulfstream Park", art: "mensch", regel: "nein" },
     { n: "Eric Solomon", s: "In The Money", u: "https://inthemoneypodcast.com/category/blog/oaklawn/", o: "Oaklawn Park", art: "mensch", regel: "nein" },
     { n: "Chris Cupples", s: "In The Money", u: "https://inthemoneypodcast.com/category/blog/turfway-park/", o: "Turfway Park", art: "mensch", regel: "nein" },
-    { n: "13 Tipmeerkat-Tippgeber", s: "Tipmeerkat", u: "https://tipmeerkat.com/horse-racing-tips-picks/belmont-park", o: "Belmont Park …", regel: "nein" },
+    { n: "13 Tipmeerkat-Experten", s: "Tipmeerkat", u: "https://tipmeerkat.com/horse-racing-tips-picks/belmont-park", o: "Belmont Park …", regel: "nein" },
     { n: "AI Horse Picks", s: "AI Horse Picks", u: "https://aihorsepicks.com/", o: "USA", art: "modell", regel: "nein" }
   ],
   de: [
