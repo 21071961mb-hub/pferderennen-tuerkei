@@ -363,7 +363,7 @@ def sammeln(alt: dict, heute: dt.date, jetzt: dt.datetime, zurueck: int | None =
     termine = []
     fehler = 0
     for j, m in monate:
-        u = f"{INFO}fixture?calyear={j}&calmonth={m}"
+        u = f"{INFO}fixture?calyear={j}&calmonth={m:02d}"   # zweistellig: bei calmonth=1 kommt eine leere Seite
         print("Terminliste:", u)
         try:
             termine += lies_termine(holen(u), j, m)

@@ -274,7 +274,7 @@ def ep_links(html: str) -> list[tuple[str, str]]:
     if not ende:                      # Aufbau geändert: lieber nichts als bezahlte Seiten
         return []
     out = {}
-    for u in re.findall(r'href="([^"]*/racing-picks/picks/\?[^"]*)"', html[max(0, a - 300):a + ende.start()]):
+    for u in re.findall(r"""href=["']([^"']*/racing-picks/picks/\?[^"']*)["']""", html[max(0, a - 300):a + ende.start()]):
         u = u.replace("&#038;", "&").replace("&amp;", "&")
         d = re.search(r"sdate=(20\d\d-\d\d-\d\d)", u)
         if d:
@@ -328,7 +328,7 @@ def hkdn_seite(html: str) -> list[dict]:
             for s, c in zip(spalten[1:], zellen[1:]):
                 p = [[int(a), n.title().replace("'S", "'s").replace("’S", "’s")] for a, n in
                      re.findall(r"(\d{1,2})\s*\.\s*([A-Z].*?)(?=\s*\d{1,2}\s*\.\s*[A-Z]|$)", c.get_text(" ", strip=True))]
-                if s and name and p:
+                if s and name and name.upper() != "MOST FAVOURED" and p:      # letzte Zeile = Zusammenzählung, kein Experte
                     out.append(tipp(kopf.group(1), kopf.group(2), s.group(1), name, "hkdnform.com", p, "hk"))
     return out
 
@@ -361,7 +361,7 @@ def sammeln(alt: dict, heute: dt.date, lader, quellen=None) -> dict:
         except Exception as e:
             fehler += 1
             info[q] = {"tipps": 0, "fehler": "Seitengrenze" if isinstance(e, Grenze) else str(e)[:120]}
-    alle = {(t["d"], t["b"], t["nr"], t["y"]): t for t in alt.get("tipps", []) if t["d"] >= grenze}
+    alle = {(t["d"], t["b"], t["nr"], t["y"]): t for t in alt.get("tipps", []) if t["d"] >= grenze and t["y"] != "MOST FAVOURED"}
     alle.update(neu)
     return {"stand": dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M UTC"), "info": info, "fehler": fehler,
             "tipps": [alle[k] for k in sorted(alle)]}

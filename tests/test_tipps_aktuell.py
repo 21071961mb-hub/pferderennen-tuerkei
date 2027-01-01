@@ -49,7 +49,7 @@ class Tipps(unittest.TestCase):
         self.assertEqual({x["d"] for x in r}, {"2027-01-02"})      # Ersatzseite unter falschem Datum zählt nicht
 
     def test_eponies(self):
-        a = '<a href="https://e-ponies.com/racing-picks/picks/?trackCode={}&#038;sdate=2027-01-01&#038;type=2">x</a>'
+        a = "<a href='/racing-picks/picks/?trackCode={}&#038;sdate=2027-01-01&#038;type=2'>x</a>"
         self.assertEqual(t.ep_links("<h2>Premium Nav</h2>" + a.format("FG") + "<h3>Premium Picks</h3>" + a.format("BEL")),
                          [("https://e-ponies.com/racing-picks/picks/?trackCode=FG&sdate=2027-01-01&type=2", "2027-01-01")])
         self.assertEqual(t.ep_links(a.format("FG")), [])           # ohne erkennbare Grenze nichts holen
@@ -59,7 +59,7 @@ class Tipps(unittest.TestCase):
 
     def test_hkdn(self):
         z = "<td><div><span>8</span>.<span>TEST EINS</span></div><div><span>1</span>.<span>B C'S</span></div></td>"
-        h = f"<div>2027-01-01 Sha Tin</div><table><tr><th></th><th>R1<br>12:30</th><th>R2 13:00</th></tr><tr><th><b>Max Muster</b><i>Editor</i></th>{z}<td></td></tr></table>"
+        h = f"<div>2027-01-01 Sha Tin</div><table><tr><th></th><th>R1<br>12:30</th><th>R2 13:00</th></tr><tr><th><b>Max Muster</b><i>Editor</i></th>{z}<td></td></tr><tr><th>MOST FAVOURED</th>{z}<td></td></tr></table>"
         self.assertEqual(t.hkdn_seite(h), [{"l": "hk", "d": "2027-01-01", "b": "sha-tin", "bn": "Sha Tin", "nr": 1, "y": "Max Muster", "q": "hkdnform.com", "p": [[8, "Test Eins"], [1, "B C's"]]}])
 
     def test_sammeln(self):
