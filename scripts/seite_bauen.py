@@ -202,6 +202,7 @@ def main() -> int:
             de_js += "\nwindow.YORUM_AKTUELL=" + f.read_text(encoding="utf-8").strip() + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
+             ('<script src="tippgeber.js"></script>', (SEITE / "tippgeber.js").read_text(encoding="utf-8")),
              ('<script src="daten.js"></script>', daten_js), ('<script src="de.js"></script>', de_js),
              ('<script src="app.js"></script>', js))
     for alt, neu in teile:

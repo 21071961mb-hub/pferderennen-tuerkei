@@ -108,6 +108,10 @@ Betfair und rpscrape liefern zurzeit nichts (siehe „Europa-Tabellen“). Das R
 - **Seite neu bauen** (`seite_neu.yml`): Änderungen in `seite/` gehen ohne PC online. Die Türkei-Tabellen kommen aus der schon veröffentlichten, verschlüsselten Seite.
 - **Veröffentlichen** wird bei einer Störung einmal wiederholt.
 
+## Tipps / Yorumcular für alle Länder
+
+Türkei: automatisch (`scripts/yorum_aktuell.py`). USA, Deutschland und Hongkong: Die Tippgeber stehen mit Link und gelesener Nutzungsregel in `seite/tippgeber.js`. Ihre Tipps werden nicht geladen, sondern von Hand eingetragen, und bleiben nur auf dem Gerät. Neues Land: dort eine Liste ergänzen und das Land in `seite/app.js` (`LAENDER`, `LINFO`) eintragen.
+
 ## Schnelles Laden
 
 `scripts/stand_schreiben.py` schreibt beim Veröffentlichen `inhalt/stand.json` (Fingerabdruck je Datei). Unveränderte Dateien nimmt der Browser aus seinem Speicher. Zuerst erscheinen die aktuellen Rennen, das Jahres-Archiv folgt danach. Alle Dateien haben denselben Salt, der Schlüssel wird nur einmal berechnet.
