@@ -15,6 +15,8 @@
           kein Verbot gefunden haben (regel "offen"). "nein" oder "privat" nie automatisch. */
 window.TIPPGEBER = {
   us: [
+    { n: "TracksideProfits", s: "TracksideProfits", u: "https://picks.tracksideprofits.com/", o: "Belmont, Fair Grounds, Gulfstream, Oaklawn, Santa Anita, Turfway …", regel: "offen", auto: 1 },
+    { n: "E-Ponies (Computer)", s: "E-Ponies", u: "https://e-ponies.com/racing-picks/", o: "täglich wechselnde Gratis-Bahnen", art: "modell", regel: "offen", auto: 1 },
     { n: "Racing Dudes", s: "Racing Dudes", u: "https://racingdudes.com/free-picks/", o: "Belmont, Gulfstream, Oaklawn, Tampa Bay, Turfway …", art: "mensch", regel: "offen", auto: 1 },
     { n: "DRF Playbook", s: "Daily Racing Form", u: "https://www.drf.com/picks", o: "USA", art: "mensch", regel: "nein" },
     { n: "Ed Sehon", s: "VSiN", u: "https://vsin.com/horse-racing/", o: "Gulfstream, Oaklawn, Belmont", art: "mensch", regel: "offen", auto: 1 },
@@ -47,13 +49,17 @@ window.TIPPGEBER = {
     { n: "Sport-Welt TV Wett-Check", s: "GaloppOnline", u: "https://galopponline.de/kategorie/wetten/", o: "Krefeld, München …", art: "mensch", regel: "offen" }
   ],
   hk: [
+    { n: "Tom Wood", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Paul Lally", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Nick Child", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Mark McNamara", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Luke Middlebrook", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Edward", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Big Iron", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Ho Ming", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
+    { n: "Yiu", s: "HKDN Racing", u: "https://hkdnform.com/en/tips", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen", auto: 1 },
     { n: "Jim McGrath", s: "Racing Post", u: "https://www.racingpost.com/horse-racing-tips/free-tips/hong-kong-view/", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen" },
-    { n: "Paul Lally", s: "SEN", u: "https://www.sen.com.au/news/2026/12/01/hong-kong-racing-wednesday-selections-at-happy-valley-02-12", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen" },
-    { n: "Tom Wood", s: "SEN", u: "https://www.sen.com.au/news/2026/12/01/hong-kong-racing-wednesday-selections-at-happy-valley-02-12", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen" },
-    { n: "Mark McNamara", s: "SEN", u: "https://www.sen.com.au/news/2026/12/01/hong-kong-racing-wednesday-selections-at-happy-valley-02-12", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen" },
-    { n: "Nicholas Child", s: "SEN", u: "https://www.sen.com.au/news/2026/12/01/hong-kong-racing-wednesday-selections-at-happy-valley-02-12", o: "Sha Tin, Happy Valley", art: "mensch", regel: "offen" },
     { n: "Racing Insider", s: "racinginsider.com", u: "https://www.racinginsider.com/hong-kong/", o: "Sha Tin, Happy Valley", art: "mensch", regel: "nein" },
-    { n: "sha-tin.com", s: "sha-tin.com", u: "https://www.sha-tin.com/tipster.html", o: "Sha Tin, Happy Valley", regel: "offen" },
-    { n: "Luke Middlebrook", s: "The Standard", u: "https://www.thestandard.com.hk/hong-kong-racing", o: "Sha Tin, Happy Valley", art: "mensch", regel: "nein" }
+    { n: "sha-tin.com", s: "sha-tin.com", u: "https://www.sha-tin.com/tipster.html", o: "Sha Tin, Happy Valley", regel: "offen" }
   ]
 };

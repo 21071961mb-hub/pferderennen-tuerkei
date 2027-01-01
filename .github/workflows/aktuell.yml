@@ -150,7 +150,7 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         run: python scripts/yorum_aktuell.py --bin online/inhalt/yorum.bin --tr online/inhalt/tr.bin
-      - name: Tipps anderer Länder (USA)
+      - name: Tipps anderer Länder (USA, Hongkong)
         if: steps.modus.outputs.modus == 'voll'
         continue-on-error: true
         timeout-minutes: 4

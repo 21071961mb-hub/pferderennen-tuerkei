@@ -1374,7 +1374,7 @@
     var b = $("yStadt").value, d = $("yTag").value, html = "", A = tgAuto(land);
     var auto = (window.TIPPGEBER[land] || []).filter(function (t) { return t.auto; });
     $("yInfo").textContent = !auto.length ? tx("Für dieses Land gibt es noch keine Quelle, die wir automatisch laden.", "Bu ülke için henüz otomatik yüklediğimiz kaynak yok.", "There is no source yet that we load automatically for this country.")
-      : TP.d ? tx("Automatisch geladen, Stand ", "Otomatik yüklendi, durum ", "Loaded automatically, as of ") + TP.d.stand + " · " + auto.map(function (t) { return t.s; }).join(", ")
+      : TP.d ? tx("Automatisch geladen, Stand ", "Otomatik yüklendi, durum ", "Loaded automatically, as of ") + TP.d.stand + " · " + auto.map(function (t) { return t.s; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(", ")
         : tx("Die automatischen Tipps sind noch nicht geladen.", "Otomatik tahminler henüz yüklenmedi.", "The automatic tips are not loaded yet.");
     var tag = R.filter(function (r) { return r.b === b && r.d === d && r.nr; });
     Object.keys(A.ohne).forEach(function (k) { var r = A.ohne[k]; if (r.b === b && r.d === d) tag.push(r); });

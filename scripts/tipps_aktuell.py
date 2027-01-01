@@ -1,4 +1,4 @@
-"""Tipps / Yorumcular außerhalb der Türkei automatisch sammeln (zuerst USA). Türkei: yorum_aktuell.py.
+"""Tipps / Yorumcular außerhalb der Türkei automatisch sammeln (USA und Hongkong). Türkei: yorum_aktuell.py.
 
   python scripts/tipps_aktuell.py                                    # -> daten/YORUM/tipps.json (lokal, nicht im Repo)
   SEITEN_CODE=... python scripts/tipps_aktuell.py --bin online/inhalt/tipps.bin
@@ -9,7 +9,10 @@ Das ist keine ausdrückliche Erlaubnis und keine Rechtsberatung. Verbietet eine 
   racingdudes.com     Racing Dudes, 1 Pferd je Rennen, eine Seite je Bahn
   vsin.com            Ed Sehon, 1-4 Pferde je Rennen, ein Beitrag je Renntag
   predictem.com       Kenneth Strong, 3 Pferde je Rennen (nur Namen), eine Seite je Bahn
-Langsam: je Seite 3 s Pause, höchstens MAX_SEITEN Seiten je Lauf. Sperrt eine Seite uns (403/503), wird sie nicht umgangen.
+  tracksideprofits.com TracksideProfits, 1 Pferd je Rennen und manchmal ein Außenseiter ("Value play")
+  e-ponies.com        Computer, nur die täglich wechselnden Gratis-Bahnen, die 3 besten je Rennen (robots.txt: 10 s Pause)
+  hkdnform.com        Hongkong: 8 Experten mit je 4 Pferden je Rennen
+Langsam: je Seite 3 s Pause, höchstens MAX_SEITEN Seiten je Lauf und Quelle; verschiedene Seiten laufen gleichzeitig. Sperrt eine Seite uns (403/503), wird sie nicht umgangen.
 
 Ein Tipp: {"l": "us", "d": "2027-01-01", "b": "belmont", "bn": "Belmont Park", "nr": 1, "y": "Reggie Garrett",
            "q": "ultimatecapper.com", "p": [[2, "Benediction"]]}
@@ -24,6 +27,8 @@ import json
 import os
 import re
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -31,7 +36,7 @@ from de_aktuell import alte_daten, slug, verschluesseln  # noqa: E402
 from yorum_aktuell import Grenze, Lader, text_zeilen  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
-MAX_SEITEN = 40
+MAX_SEITEN = 20
 ARCHIV_TAGE = 90
 MONATE = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"]
 FUELL = {"park", "downs", "racetrack", "race", "course", "racecourse", "racing", "raceway", "at", "the", "big", "a", "track"}
@@ -72,8 +77,8 @@ def nummer(s: str | None):
     return int(s) if s.isdigit() else s or None
 
 
-def tipp(d, bahn, nr, y, q, p) -> dict:
-    return {"l": "us", "d": d, "b": bahn_kern(bahn), "bn": bahn.strip(), "nr": int(nr), "y": y, "q": q, "p": p}
+def tipp(d, bahn, nr, y, q, p, land="us") -> dict:
+    return {"l": land, "d": d, "b": bahn_kern(bahn), "bn": bahn.strip(), "nr": int(nr), "y": y, "q": q, "p": p}
 
 
 # ------------------------------------------------------------------ ultimatecapper.com
@@ -219,17 +224,137 @@ def predictem(laden, heute: dt.date) -> list[dict]:
     return out
 
 
-QUELLEN = {"ultimatecapper.com": ultimatecapper, "racingdudes.com": racingdudes, "vsin.com": vsin, "predictem.com": predictem}
+# ------------------------------------------------------------------ tracksideprofits.com
+def ts_seite(html: str, d: str, bahn: str) -> list[dict]:
+    """'9 Top pick Sparks Will Fly Franco M · …', danach 'Why Sparks Will Fly: …' (daher der Name ohne Jockey)."""
+    rennen: dict[int, list] = {}
+    nr = oben = None
+    for z in text_zeilen(html):
+        m = re.match(r"^Race\s+(\d{1,2})$", z)
+        if m:
+            nr, oben = int(m.group(1)), None
+            continue
+        if not nr:
+            continue
+        m = re.match(r"^(\d{1,2}[A-Z]?)\s+Top pick\s+(.+)$", z)
+        if m:
+            oben = (nummer(m.group(1)), m.group(2))
+            continue
+        m = re.match(r"^Why\s+(.{2,40}?):", z)
+        if m and oben and oben[1].startswith(m.group(1)):
+            rennen[nr] = [[oben[0], m.group(1)]]
+            oben = None
+        m = re.match(r"^Value play\s+(\d{1,2}[A-Z]?)\s+(.+?)\s+Bet at\b", z)
+        if m and nr in rennen:
+            rennen[nr].append([nummer(m.group(1)), m.group(2)])
+    return [tipp(d, bahn, k, "TracksideProfits", "tracksideprofits.com", p) for k, p in sorted(rennen.items())]
 
 
-def sammeln(alt: dict, heute: dt.date, laden, quellen=None) -> dict:
+def tracksideprofits(laden, heute: dt.date) -> list[dict]:
+    basis, out = "https://picks.tracksideprofits.com", []
+    tage = {(b, d) for b, d in re.findall(r"/([a-z-]+)-picks/(20\d\d-\d\d-\d\d)/", laden(basis + "/"))}
+    tage |= {(b, heute.isoformat()) for b, _ in tage}      # die Startseite zeigt abends schon den nächsten Tag
+    for b, d in sorted(tage, key=lambda x: (x[1], x[0]))[:18]:
+        if d < heute.isoformat():
+            continue
+        try:
+            html = laden(f"{basis}/{b}-picks/{d}/")
+        except RuntimeError:          # Bahn hat an diesem Tag keine Rennen
+            continue
+        if datum_en(re.sub(r"<[^>]+>", " ", html)) == d:      # wirklich dieser Tag, keine Ersatzseite
+            out += ts_seite(html, d, b.replace("-", " ").title())
+    return out
+
+
+# ------------------------------------------------------------------ e-ponies.com
+def ep_links(html: str) -> list[tuple[str, str]]:
+    """(Adresse, Datum) der Gratis-Bahnen: alles vor der Überschrift der bezahlten Liste."""
+    a = html.find("trackCode=")
+    ende = re.search(r">[^<]*Premium", html[a:]) if a >= 0 else None
+    if not ende:                      # Aufbau geändert: lieber nichts als bezahlte Seiten
+        return []
+    out = {}
+    for u in re.findall(r'href="([^"]*/racing-picks/picks/\?[^"]*)"', html[max(0, a - 300):a + ende.start()]):
+        u = u.replace("&#038;", "&").replace("&amp;", "&")
+        d = re.search(r"sdate=(20\d\d-\d\d-\d\d)", u)
+        if d:
+            out[u if u.startswith("http") else "https://e-ponies.com" + u] = d.group(1)
+    return list(out.items())
+
+
+def ep_seite(html: str) -> list[dict]:
+    z = text_zeilen(html)
+    kopf = next((m for m in (re.match(r"^Picks and Stats - (.+?) - (\w+ \d{1,2}, 20\d\d)$", x) for x in z) if m), None)
+    d = datum_en(kopf.group(2)) if kopf else None
+    if not d:
+        return []
+    bahn = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", kopf.group(1))      # "FairGrounds"
+    rennen, nr = {}, None
+    for i, x in enumerate(z):
+        m = re.match(r"^(\d{1,2})(?:st|nd|rd|th)$", x)
+        if m:
+            nr = int(m.group(1))
+            continue
+        m = re.match(r"^(.{2,40}?)\s*\([^)]*\)\s*\|", x)
+        if nr and m and re.match(r"^\d{1,2}[A-Z]?$", z[i - 1]) and len(rennen.setdefault(nr, [])) < 3:
+            rennen[nr].append([nummer(z[i - 1]), m.group(1).title().replace("'S", "'s").replace("’S", "’s")])
+    return [tipp(d, bahn, k, "E-Ponies (Computer)", "e-ponies.com", p) for k, p in sorted(rennen.items()) if p]
+
+
+def eponies(laden, heute: dt.date, pause: float = 7.5) -> list[dict]:
+    out = []
+    for u, d in ep_links(laden("https://e-ponies.com/racing-picks/"))[:8]:
+        if d >= heute.isoformat():
+            time.sleep(pause)         # mit den 3 s von Lader zusammen über 10 s (Crawl-delay)
+            out += ep_seite(laden(u))
+    return out
+
+
+# ------------------------------------------------------------------ hkdnform.com (Hongkong)
+def hkdn_seite(html: str) -> list[dict]:
+    from bs4 import BeautifulSoup
+    kopf = next((m for m in (re.match(r"^(20\d\d-\d\d-\d\d)\s+(Sha Tin|Happy Valley)\b", x) for x in text_zeilen(html)) if m), None)
+    out = []
+    if not kopf:
+        return out
+    for tab in BeautifulSoup(html, "html.parser").find_all("table"):
+        zeilen = tab.find_all("tr")
+        if not zeilen:
+            continue
+        spalten = [re.match(r"^R\s*(\d{1,2})\b", c.get_text(" ", strip=True)) for c in zeilen[0].find_all(["th", "td"])]
+        for zeile in zeilen[1:]:
+            zellen = zeile.find_all(["th", "td"])
+            name = next(iter(zellen[0].stripped_strings), "") if zellen else ""
+            for s, c in zip(spalten[1:], zellen[1:]):
+                p = [[int(a), n.title().replace("'S", "'s").replace("’S", "’s")] for a, n in
+                     re.findall(r"(\d{1,2})\s*\.\s*([A-Z].*?)(?=\s*\d{1,2}\s*\.\s*[A-Z]|$)", c.get_text(" ", strip=True))]
+                if s and name and p:
+                    out.append(tipp(kopf.group(1), kopf.group(2), s.group(1), name, "hkdnform.com", p, "hk"))
+    return out
+
+
+def hkdn(laden, heute: dt.date) -> list[dict]:
+    out = []
+    for u in list(dict.fromkeys(re.findall(r"https://hkdnform\.com/en/tips/[0-9a-f-]{36}", laden("https://hkdnform.com/sitemap-tips.xml"))))[:3]:
+        out += hkdn_seite(laden(u))
+    return out
+
+
+QUELLEN = {"ultimatecapper.com": ultimatecapper, "racingdudes.com": racingdudes, "vsin.com": vsin, "predictem.com": predictem,
+           "tracksideprofits.com": tracksideprofits, "e-ponies.com": eponies, "hkdnform.com": hkdn}
+
+
+def sammeln(alt: dict, heute: dt.date, lader, quellen=None) -> dict:
     """Neue Tipps dazu, alte behalten. Tipps vergangener Renntage werden nie geändert (sonst könnte eine Seite nachträglich
-    den Sieger eintragen). Fällt eine Quelle aus, bleiben ihre bisherigen Tipps stehen."""
+    den Sieger eintragen). lader() gibt je Quelle einen eigenen Abrufer. Fällt eine Quelle aus, bleiben ihre bisherigen Tipps stehen."""
     d0, grenze, info, fehler, neu = heute.isoformat(), (heute - dt.timedelta(days=ARCHIV_TAGE)).isoformat(), {}, 0, {}
     spaet = (heute + dt.timedelta(days=7)).isoformat()
-    for q, f in (quellen or QUELLEN).items():
+    quellen = quellen or QUELLEN
+    with ThreadPoolExecutor(len(quellen)) as ex:
+        laeufe = {q: ex.submit(f, lader(), heute) for q, f in quellen.items()}
+    for q, lauf in laeufe.items():
         try:
-            ts = [t for t in f(laden, heute) if d0 <= t["d"] <= spaet]
+            ts = [t for t in lauf.result() if d0 <= t["d"] <= spaet]
             info[q] = {"tipps": len(ts), "bahnen": len({(t["d"], t["b"]) for t in ts})}
             for t in ts:
                 neu[(t["d"], t["b"], t["nr"], t["y"])] = t
@@ -254,7 +379,7 @@ def main() -> int:
         return 0
     import zoneinfo
     heute = dt.datetime.now(zoneinfo.ZoneInfo("America/New_York")).date()
-    daten = sammeln(alte_daten(pfad_json, pfad_bin, code), heute, Lader(MAX_SEITEN))
+    daten = sammeln(alte_daten(pfad_json, pfad_bin, code), heute, lambda: Lader(MAX_SEITEN))
     # Das Protokoll ist öffentlich: nur Anzahlen, keine Tipps
     for q, i in daten["info"].items():
         print(f"  {q}: {i['tipps']} Tipps" + (f", {i['bahnen']} Renntage" if "bahnen" in i else "") + (f" – Fehler: {i['fehler']}" if "fehler" in i else ""))
