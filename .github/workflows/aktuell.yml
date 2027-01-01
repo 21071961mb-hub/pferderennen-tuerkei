@@ -150,6 +150,11 @@ jobs:
         continue-on-error: true
         timeout-minutes: 8
         run: python scripts/yorum_aktuell.py --bin online/inhalt/yorum.bin --tr online/inhalt/tr.bin
+      - name: Tipps anderer Länder (USA)
+        if: steps.modus.outputs.modus == 'voll'
+        continue-on-error: true
+        timeout-minutes: 4
+        run: python scripts/tipps_aktuell.py --bin online/inhalt/tipps.bin
       - name: Zeitpunkt des vollen Laufs merken
         if: steps.modus.outputs.modus == 'voll'
         run: python scripts/live.py voll-gelaufen

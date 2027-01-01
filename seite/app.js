@@ -1143,7 +1143,7 @@
       '<div class="tablewrap">' + tabelle([["Renntag"], ["Land"], ["Stadt", "l"], ["festgeschrieben (UTC)"], ["1. Rennen"], ["Wetten"], ["Fingerabdruck", "l"]], z) + "</div>";
   }
 
-  // ------------------------------------------------------------------ Tab: Tipps / Yorumcular (Türkei automatisch, andere Länder von Hand)
+  // ------------------------------------------------------------------ Tab: Tipps / Yorumcular
   // Daten: inhalt/yorum.bin (scripts/yorum_aktuell.py, alle 3 Stunden) bzw. lokal window.YORUM_AKTUELL.
   // Unabhängige Quellen für den Konsens (je gleiches Gewicht): İstinye (alle Rubriken zusammen = EINE Quelle),
   // BANKOCU (Modell) und yenibeygir (beste Kuponcus + Masse aller Kupons zusammen = EINE Quelle).
@@ -1237,8 +1237,8 @@
   function yorumRangliste(land) {
     var sieg = {}; R.forEach(function (r) { if (!r.erg) return; var s = r.p.filter(function (p) { return p.pl === 1; })[0]; if (s) sieg[r.d + "|" + r.b + "|" + r.nr] = s.nr; });
     var st = {};
-    alleTipps().forEach(function (t) {
-      if ((BAHN_LAND[t.b] || "tr") !== land) return;
+    (land === "tr" ? alleTipps() : eigeneTipps().concat(tgAuto(land).tipps)).forEach(function (t) {
+      if (!t.auto && (BAHN_LAND[t.b] || "tr") !== land) return;
       var s = sieg[t.d + "|" + t.b + "|" + t.nr]; if (s == null) return;
       var o = st[t.y] = st[t.y] || { n: 0, h: 0, pf: 0, bn: 0, bh: 0, q: t.q };
       o.n++; o.pf += t.p.length; if (t.p.indexOf(s) >= 0) o.h++;
@@ -1276,8 +1276,8 @@
   }
 
   // ------------------------------------------------------------------ Tipps / Yorumcular: alle Länder außer Türkei
-  // Die Tippgeber stehen in tippgeber.js (Namen + Links). Ihre Tipps werden NICHT automatisch geladen, weil keine Seite das
-  // erlaubt. Boylu trägt sie von Hand ein; sie bleiben auf dem Gerät (localStorage "pr-tahmin") und ergeben die Matrix.
+  // Die Tippgeber stehen in tippgeber.js (Namen + Links). Mit auto: 1 kommen ihre Tipps automatisch aus inhalt/tipps.bin, die
+  // übrigen Seiten verbieten das Kopieren oder die Regel ist unklar: nur Link. Eigene Tipps bleiben auf dem Gerät ("pr-tahmin").
   function tx(de, tr, en) { return { tr: tr, en: en }[window.SPRACHE] || de; }
   // "3: 8-2-1" je Zeile -> Tipps; die Reihenfolge der Pferde bleibt erhalten
   function tippsLesen(text, b, d, wer) {
@@ -1297,64 +1297,128 @@
   function tippMatrix(pferde, tipps) {
     var wer = []; tipps.forEach(function (t) { if (wer.indexOf(t.y) < 0) wer.push(t.y); });
     return { wer: wer, zeilen: pferde.map(function (p) {
-      var platz = wer.map(function (y) { var t = tipps.filter(function (x) { return x.y === y; })[0], i = t.p.map(String).indexOf(String(p.nr)); return i < 0 ? null : i + 1; });
+      var platz = wer.map(function (y) { var t = tipps.filter(function (x) { return x.y === y; })[0], i = t.p.map(String).indexOf(String(p.nr != null ? p.nr : p.n)); return i < 0 ? null : i + 1; });
       return { p: p, platz: platz, n: platz.filter(Boolean).length, erster: platz.filter(function (x) { return x === 1; }).length };
     }).sort(function (a, b) { return b.n - a.n || b.erster - a.erster || (parseInt(a.p.nr, 10) || 99) - (parseInt(b.p.nr, 10) || 99); }) };
   }
-  function tgInit(land) {
-    var h = heuteISO(-1), tage = {};
+  // ---- automatische Tipps: inhalt/tipps.bin (scripts/tipps_aktuell.py, alle 3 Stunden) bzw. lokal window.TIPPS_AKTUELL
+  var TP = { d: window.TIPPS_AKTUELL || null, geladen: false };
+  function tgLaden(fertig) {
+    var code = zugangscode();
+    if (TP.geladen || location.protocol === "file:" || !window.fetch || !code || !window.crypto || !crypto.subtle || !window.DecompressionStream) { TP.geladen = true; fertig(); return; }
+    binLaden("tipps.bin", code).then(function (d) { TP.d = d; }).catch(function () {}).then(function () { TP.geladen = true; fertig(); });
+  }
+  // "Belmont Park" und "Belmont" -> "belmont". Gleiche Regel wie bahn_kern() in tipps_aktuell.py
+  function bahnKern(s) {
+    var l = slugDe(s).split("-"), k = l.filter(function (w) { return !/^(park|downs|racetrack|race|course|racecourse|racing|raceway|at|the|big|a|track)$/.test(w); });
+    return (k.length ? k : l).join("-");
+  }
+  function pferdKern(n) { return String(n || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s*\([a-z]{2,3}\)\s*$/, "").replace(/[^a-z0-9]/g, ""); }
+  // Tipps eines Rennens den Pferden zuordnen. Mit Startkarte zählt der Name; steht das Pferd nicht (mehr) auf der Karte, fällt es weg.
+  // Ohne Karte entsteht das Feld aus den Tipps selbst: nur die genannten Pferde.
+  function tgZuordnen(roh, karte) {
+    var feld = [], je = {};
+    function suche(nr, n) {
+      var k = pferdKern(n);
+      return k ? feld.filter(function (p) { return pferdKern(p.n) === k; })[0] || (!karte && nr != null && feld.filter(function (p) { return !p.n && String(p.nr) === String(nr); })[0]) || null
+        : feld.filter(function (p) { return String(p.nr) === String(nr); })[0] || null;
+    }
+    if (karte) feld = karte.p;
+    else roh.forEach(function (t) { t.p.forEach(function (x) { // erst alle mit Namen, dann Nummern ohne Namen (sonst doppelt)
+      if (x[1]) { var p = suche(x[0], x[1]); if (!p) feld.push({ nr: x[0], n: x[1] }); else if (p.nr == null) p.nr = x[0]; }
+    }); });
+    if (!karte) roh.forEach(function (t) { t.p.forEach(function (x) { if (!x[1] && !suche(x[0], "")) feld.push({ nr: x[0], n: "" }); }); });
+    je.feld = feld;
+    je.tipps = roh.map(function (t) {
+      var p = []; t.p.forEach(function (x) { var q = suche(x[0], x[1]); if (q && q.st !== "nichtstarter" && p.indexOf(tgNr(q)) < 0) p.push(tgNr(q)); });
+      return { d: t.d, b: t.b, bn: t.bn, nr: t.nr, y: t.y, q: t.q, p: p, banko: [], s: [], auto: 1 };
+    }).filter(function (t) { return t.p.length; });
+    return je;
+  }
+  function tgNr(p) { return p.nr != null ? p.nr : p.n; }
+  // Alle automatischen Tipps eines Landes, mit dem Bahn-Kürzel der Rennkarten. ohne[d|b|nr] = Ersatzrennen, wenn die Karte noch fehlt
+  function tgAuto(land) {
+    var kern = {}, karten = {}, plan = {}, gruppen = {}, aus = { tipps: [], ohne: {}, bahnen: {} };
+    BAHNEN.forEach(function (b) { if (BAHN_LAND[b[0]] === land) kern[bahnKern(b[1])] = b[0]; });
+    R.forEach(function (r) { if (r.land === land) karten[r.d + "|" + r.b + "|" + r.nr] = r; });
+    (land === "us" && D.usPlan || []).forEach(function (r) { plan[r.d + "|" + bahnKern(r.bahn) + "|" + r.nr] = r; });
+    ((TP.d && TP.d.tipps) || []).forEach(function (t) {
+      if (t.l !== land) return;
+      var b = kern[t.b] || land + "-" + t.b, k = t.d + "|" + b + "|" + t.nr;
+      aus.bahnen[b] = BAHN_NAME[b] || t.bn;
+      (gruppen[k] = gruppen[k] || []).push(Object.assign({}, t, { b: b, kern: t.b }));
+    });
+    Object.keys(gruppen).forEach(function (k) {
+      var g = gruppen[k], z = tgZuordnen(g, karten[k]), pl = plan[g[0].d + "|" + g[0].kern + "|" + g[0].nr];
+      aus.tipps = aus.tipps.concat(z.tipps);
+      if (!karten[k]) aus.ohne[k] = { ohneKarte: 1, land: land, d: g[0].d, b: g[0].b, bn: aus.bahnen[g[0].b], nr: g[0].nr, z: pl && pl.z, tz: pl && pl.tz, erg: 0, p: z.feld };
+    });
+    return aus;
+  }
+  function heuteLand(land) { return new Intl.DateTimeFormat("en-CA", { timeZone: ZONE[land] || ZONE.tr, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+  function tgInit(land) { tgLaden(function () { if ($("yLand").value === land) tgStart(land); }); }
+  function tgStart(land) {
+    var h = heuteISO(-1), tage = {}, A = tgAuto(land), heute = heuteLand(land);
     R.forEach(function (r) { if (r.land === land && r.nr && r.d >= h) (tage[r.b] = tage[r.b] || {})[r.d] = 1; });
     eigeneTipps().forEach(function (t) { if (BAHN_LAND[t.b] === land) (tage[t.b] = tage[t.b] || {})[t.d] = 1; });
-    opt($("yStadt"), BAHNEN.filter(function (b) { return tage[b[0]]; }).map(function (b) { return [b[0], lFlagge(land) + " " + b[1]]; }), $("rStadt") && $("rStadt").value);
-    function tagOpt() { var l = Object.keys(tage[$("yStadt").value] || {}).sort().reverse(), heute = heuteISO(); opt($("yTag"), l.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), l.filter(function (d) { return d >= heute; }).pop() || l[0]); }
+    A.tipps.forEach(function (t) { (tage[t.b] = tage[t.b] || {})[t.d] = 1; });
+    var namen = Object.assign({}, A.bahnen); BAHNEN.forEach(function (b) { if (tage[b[0]]) namen[b[0]] = b[1]; });
+    var bs = Object.keys(tage).sort(function (x, y) { return (tage[y][heute] || 0) - (tage[x][heute] || 0) || String(namen[x]).localeCompare(String(namen[y])); });
+    opt($("yStadt"), bs.map(function (b) { return [b, lFlagge(land) + " " + namen[b]]; }), $("rStadt") && tage[$("rStadt").value] ? $("rStadt").value : bs[0]);
+    function tagOpt() { var l = Object.keys(tage[$("yStadt").value] || {}).sort().reverse(); opt($("yTag"), l.map(function (d) { return [d, wtag(d) + " " + fmtD(d)]; }), l.filter(function (d) { return d >= heute; }).pop() || l[0]); }
     $("yStadt").onchange = function () { tagOpt(); YO.nr = null; tgZeigen(land); };
     $("yTag").onchange = function () { YO.nr = null; tgZeigen(land); };
     tagOpt(); tgZeigen(land);
   }
   function tgZeigen(land) {
-    var b = $("yStadt").value, d = $("yTag").value, html = "";
-    $("yInfo").textContent = tx("Tipps trägst du hier selbst ein. Automatisch laden wir sie nicht, weil die Seiten das nicht erlauben.",
-      "Tahminleri buraya kendin girersin. Siteler izin vermediği için otomatik yüklemiyoruz.", "You enter the tips here yourself. We do not load them automatically because the sites do not allow it.");
-    var tag = R.filter(function (r) { return r.b === b && r.d === d && r.nr; }).sort(function (x, y) { return x.nr - y.nr; });
-    var tipps = eigeneTipps().filter(function (t) { return t.b === b && t.d === d; });
+    var b = $("yStadt").value, d = $("yTag").value, html = "", A = tgAuto(land);
+    var auto = (window.TIPPGEBER[land] || []).filter(function (t) { return t.auto; });
+    $("yInfo").textContent = !auto.length ? tx("Für dieses Land gibt es noch keine Quelle, die wir automatisch laden.", "Bu ülke için henüz otomatik yüklediğimiz kaynak yok.", "There is no source yet that we load automatically for this country.")
+      : TP.d ? tx("Automatisch geladen, Stand ", "Otomatik yüklendi, durum ", "Loaded automatically, as of ") + TP.d.stand + " · " + auto.map(function (t) { return t.s; }).join(", ")
+        : tx("Die automatischen Tipps sind noch nicht geladen.", "Otomatik tahminler henüz yüklenmedi.", "The automatic tips are not loaded yet.");
+    var tag = R.filter(function (r) { return r.b === b && r.d === d && r.nr; });
+    Object.keys(A.ohne).forEach(function (k) { var r = A.ohne[k]; if (r.b === b && r.d === d) tag.push(r); });
+    tag.sort(function (x, y) { return x.nr - y.nr; });
+    var eigene = eigeneTipps().filter(function (t) { return t.b === b && t.d === d; }), tipps = A.tipps.filter(function (t) { return t.b === b && t.d === d; }).concat(eigene);
     if (tag.length) {
-      var naechst = d === heuteISO() ? naechstesRennen(tag, -3) : null;
+      var naechst = d === heuteLand(land) ? naechstesRennen(tag, -3) : null;
       var wahl = YO.nr && tag.filter(function (r) { return r.nr === YO.nr; })[0] || naechst || tag[0];
       html += '<div class="card akKopf"><div class="ortKopf">' + ortDatum(tag[0]) + "</div>" + rennKnoepfe(tag, wahl, YO.alle, naechst) + "</div>";
       (YO.alle ? tag : [wahl]).forEach(function (r) { html += tgRennen(r, tipps.filter(function (t) { return t.nr === r.nr; })); });
-      html += tgEintragen(land, tipps);
-    } else html += '<div class="card">' + tx("Für dieses Land ist gerade keine Rennkarte geladen. Sobald sie da ist, kannst du hier Tipps eintragen. Die Tippgeber findest du unten.",
-      "Bu ülke için şu anda yüklü koşu programı yok. Program gelince tahminleri burada girebilirsin. Yorumcular aşağıda.", "No race card is loaded for this country right now. Once it is here you can enter tips. The pundits are listed below.") + "</div>";
+    } else html += '<div class="card">' + tx("Für dieses Land gibt es gerade keine Tipps und keine Rennkarte. Die Tippgeber findest du unten.",
+      "Bu ülke için şu anda tahmin ve koşu programı yok. Yorumcular aşağıda.", "There are no tips and no race card for this country right now. The pundits are listed below.") + "</div>";
     html += tgListe(land) + (land === "us" && !D.usErg ? "" : yorumRangliste(land));
+    if (R.some(function (r) { return r.b === b && r.d === d && r.nr; })) html += tgEintragen(land, eigene);
     $("yOut").innerHTML = html;
     $("yOut").querySelectorAll("table").forEach(sortierbar);
     $("yOut").querySelectorAll("button.akK").forEach(function (k) { k.onclick = function () { if (k.dataset.nr === "alle") { YO.alle = !YO.alle; YO.nr = null; } else { YO.nr = +k.dataset.nr; YO.alle = false; } tgZeigen(land); }; });
     if ($("tgOk")) tgBinden(land, b, d);
   }
   function tgRennen(r, tipps) {
-    var M = tippMatrix(r.p.filter(function (p) { return p.nr && p.st !== "nichtstarter"; }), tipps), n = M.wer.length;
-    var chance = {}; if (!ohnePrognose(r)) bewerte(r).res.forEach(function (x) { chance[x.p.nr] = x.pSieg; });
+    var M = tippMatrix(r.p.filter(function (p) { return (p.nr || r.ohneKarte) && p.st !== "nichtstarter"; }), tipps), n = M.wer.length;
+    var chance = {}; if (!r.ohneKarte && !ohnePrognose(r)) bewerte(r).res.forEach(function (x) { chance[x.p.nr] = x.pSieg; });
     var kopf = [["Nr"], ["Pferd", "l"], [tx("Genannt", "Kaç kez", "Named")], [tx("als Erster", "1. sırada", "as first")]].concat(M.wer.map(function (y) { return [esc(y.replace("Eigener Tipp · ", ""))]; }))
-      .concat([["Modell"]]).concat(r.erg ? [["Ist"]] : []);
+      .concat(r.ohneKarte ? [] : [["Modell"]]).concat(r.erg ? [["Ist"]] : []);
     var zeilen = M.zeilen.map(function (z) {
       var c = chance[z.p.nr];
-      return "<tr>" + td("<b>" + esc(z.p.nr) + "</b>", parseInt(z.p.nr, 10) || 99) + td(esc(z.p.n), null, "l") + td(n ? "<b>" + z.n + "/" + n + "</b>" : "–", z.n) + td(z.erster || "–", z.erster) +
+      return "<tr>" + td("<b>" + esc(z.p.nr == null ? "?" : z.p.nr) + "</b>", parseInt(z.p.nr, 10) || 99) + td(esc(z.p.n || "–"), null, "l") + td(n ? "<b>" + z.n + "/" + n + "</b>" : "–", z.n) + td(z.erster || "–", z.erster) +
         z.platz.map(function (x) { return td(x ? (x === 1 ? '<span class="pill pA">1.</span>' : x + ".") : "", x || 99); }).join("") +
-        td(c == null ? "–" : pct(c, 0), c == null ? -1 : c) + (r.erg ? td(z.p.pl ? "<b>" + z.p.pl + "</b>" : "–", z.p.pl || 99) : "") + "</tr>";
+        (r.ohneKarte ? "" : td(c == null ? "–" : pct(c, 0), c == null ? -1 : c)) + (r.erg ? td(z.p.pl ? "<b>" + z.p.pl + "</b>" : "–", z.p.pl || 99) : "") + "</tr>";
     });
-    return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + rennLabel(r) + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + n + " " + tx("Tippgeber eingetragen", "yorumcu girildi", "pundits entered") + "</span>" +
-      (r.land === "us" ? '<span class="small">' + US_LINK + "</span>" : "") + '</div><div class="tablewrap">' + tabelle(kopf, zeilen) + "</div></div>";
+    return '<div class="race"><div class="rh"><span class="ortTitel">' + ortDatum(r) + "</span><b>" + rennLabel(r) + (r.z ? " · " + zeitHtml(r) : "") + "</b><span>" + n + " " + tx("Tippgeber", "yorumcu", "pundits") + "</span>" +
+      (r.land === "us" && (!r.ohneKarte || r.z) ? '<span class="small">' + US_LINK + "</span>" : "") + "</div>" + (r.ohneKarte ? '<p class="hint" style="margin:8px 12px">' + tx("Die Startkarte fehlt noch. Gezeigt werden nur die genannten Pferde; Nichtstarter sind noch nicht geprüft.", "Koşu programı henüz yok. Yalnızca adı geçen atlar gösteriliyor; koşmayan atlar henüz kontrol edilmedi.", "The race card is not here yet. Only the named horses are shown; non-runners are not checked yet.") + "</p>" : "") +
+      '<div class="tablewrap">' + tabelle(kopf, zeilen) + "</div></div>";
   }
   function tgEintragen(land, tipps) {
-    var frei = (window.TIPPGEBER[land] || []).filter(function (t) { return t.regel !== "nein"; });
-    return '<div class="card"><h2>' + tx("Tipps eintragen", "Tahmin gir", "Enter tips") + '</h2><p class="hint">' +
+    var frei = (window.TIPPGEBER[land] || []).filter(function (t) { return t.regel !== "nein" && !t.auto; });
+    return '<div class="card"><details' + (tipps.length ? " open" : "") + '><summary>' + tx("Zusätzlich von Hand eintragen (nicht nötig)", "Ayrıca elle gir (gerekli değil)", "Also enter by hand (not needed)") + '</summary><p class="hint">' +
       tx("Seite des Tippgebers öffnen, Tippgeber wählen und je Rennen eine Zeile schreiben: Rennen, Doppelpunkt, Startnummern in seiner Reihenfolge, z. B. „1: 4-3-6-7“. Alles bleibt nur auf diesem Gerät.",
         "Yorumcunun sayfasını aç, yorumcuyu seç ve her koşu için bir satır yaz: koşu, iki nokta, onun sırasıyla at numaraları, örn. „1: 4-3-6-7“. Her şey yalnızca bu cihazda kalır.",
         "Open the pundit's page, choose the pundit and write one line per race: race, colon, horse numbers in their order, e.g. “1: 4-3-6-7”. Everything stays on this device only.") + "</p>" +
       '<div class="row"><label class="f">' + tx("Tippgeber", "Yorumcu", "Pundit") + '<select id="tgWer">' + frei.map(function (t) { return '<option value="' + esc(t.n) + '">' + esc(t.n) + "</option>"; }).join("") +
       '<option value="">' + tx("Mein eigener Tipp", "Kendi tahminim", "My own tip") + "</option></select></label></div>" +
       '<textarea id="tgText" rows="5" style="width:100%;max-width:420px;margin-top:8px;font-size:14px" placeholder="1: 4-3-6-7"></textarea><div class="row" style="margin-top:8px"><button id="tgOk">Speichern</button>' +
-      (tipps.length ? ' <button class="sec" id="tgWeg">' + tx("Eingetragene Tipps dieses Renntags löschen", "Bu yarış gününün girilen tahminlerini sil", "Delete the entered tips of this race day") + "</button>" : "") + '</div><p class="hint" id="tgMeld"></p></div>';
+      (tipps.length ? ' <button class="sec" id="tgWeg">' + tx("Eingetragene Tipps dieses Renntags löschen", "Bu yarış gününün girilen tahminlerini sil", "Delete the entered tips of this race day") + "</button>" : "") + '</div><p class="hint" id="tgMeld"></p></details></div>';
   }
   function tgBinden(land, b, d) {
     function meld(s) { $("tgMeld").textContent = s; }
@@ -1376,17 +1440,20 @@
     };
   }
   function tgListe(land) {
-    var l = window.TIPPGEBER[land] || [];
-    var regel = { nein: '<span class="pill pKO">' + tx("nur lesen", "sadece oku", "read only") + "</span>", privat: '<span class="pill pA">' + tx("privat erlaubt", "özel kullanım serbest", "private use allowed") + "</span>",
-      offen: '<span class="pill pB">' + tx("nicht geklärt", "net değil", "not clear") + "</span>" };
-    return '<div class="card"><h2>' + tx("Tippgeber", "Yorumcular", "Pundits") + " · " + esc(lName(land)) + " (" + l.length + ')</h2><p class="hint">' +
-      tx("Name antippen, um die Seite zu öffnen. „nur lesen“: Die Seite verbietet das Kopieren, deshalb fehlt er beim Eintragen. „nicht geklärt“: Wir haben keine klare Regel gefunden, also nur für dich notieren und nicht weitergeben.",
-        "Sayfayı açmak için isme dokun. „sadece oku“: Site kopyalamayı yasaklıyor, bu yüzden giriş listesinde yok. „net değil“: Açık bir kural bulamadık; yalnızca kendin için not al, paylaşma.",
-        "Tap a name to open the page. “read only”: the site forbids copying, so it is missing from the entry list. “not clear”: we found no clear rule, so note tips only for yourself and do not pass them on.") + "</p>" +
-      '<div class="tablewrap">' + tabelle([["#"], [tx("Tippgeber", "Yorumcu", "Pundit"), "l"], [tx("Übernehmen", "Kullanım", "Use")], [tx("Kosten", "Ücret", "Cost")], [tx("Wo", "Nerede", "Where"), "l"], [tx("Seite", "Site", "Site"), "l"], [tx("Art", "Tür", "Type")]], l.map(function (t, i) {
-        return "<tr>" + td(i + 1) + td('<a href="' + esc(t.u) + '" target="_blank" rel="noopener"><b>' + esc(t.n) + "</b></a>", null, "l") + td(regel[t.regel]) + td(t.geld ? tx("bezahlt", "ücretli", "paid") : tx("gratis", "ücretsiz", "free")) + td(esc(t.o) + (t.saison ? ' <span class="muted">(' + tx("nur in der Saison", "yalnızca sezonda", "in season only") + ")</span>" : ""), null, "l") + td(esc(t.s), null, "l") +
+    var l = window.TIPPGEBER[land] || [], auto = l.filter(function (t) { return t.auto; }), rest = l.filter(function (t) { return !t.auto; });
+    function tab(x) {
+      return '<div class="tablewrap">' + tabelle([["#"], [tx("Tippgeber", "Yorumcu", "Pundit"), "l"], [tx("Wo", "Nerede", "Where"), "l"], [tx("Seite", "Site", "Site"), "l"], [tx("Kosten", "Ücret", "Cost")], [tx("Kopieren", "Kopyalama", "Copying")], [tx("Art", "Tür", "Type")]], x.map(function (t, i) {
+        return "<tr>" + td(i + 1) + td('<a href="' + esc(t.u) + '" target="_blank" rel="noopener"><b>' + esc(t.n) + "</b></a>", null, "l") + td(esc(t.o) + (t.saison ? ' <span class="muted">(' + tx("nur in der Saison", "yalnızca sezonda", "in season only") + ")</span>" : ""), null, "l") + td(esc(t.s), null, "l") +
+          td(t.geld ? tx("bezahlt", "ücretli", "paid") : tx("gratis", "ücretsiz", "free")) + td(t.regel === "nein" ? tx("verboten", "yasak", "forbidden") : t.regel === "privat" ? tx("nur privat", "yalnızca özel", "private only") : tx("nicht geklärt", "net değil", "not clear")) +
           td(t.art === "modell" ? tx("Computer", "Bilgisayar", "Computer") : t.art ? tx("Mensch", "İnsan", "Human") : "–") + "</tr>";
-      })) + "</div></div>";
+      })) + "</div>";
+    }
+    return '<div class="card"><h2>' + tx("Tippgeber", "Yorumcular", "Pundits") + " · " + esc(lName(land)) + "</h2>" +
+      (auto.length ? "<h3>" + tx("Kommen automatisch", "Otomatik gelenler", "Loaded automatically") + " (" + auto.length + ")</h3>" + tab(auto) : "") +
+      (rest.length ? '<details style="margin-top:10px"><summary>' + tx("Nur zum Selberlesen", "Yalnızca okumak için", "Read only, on their own site") + " (" + rest.length + ')</summary><p class="hint">' +
+        tx("Diese Tipps laden wir nicht: Die Seite verbietet das Kopieren, oder wir konnten die Regel nicht klären. Name antippen, um die Seite zu öffnen.",
+          "Bu tahminleri yüklemiyoruz: Site kopyalamayı yasaklıyor ya da kuralı netleştiremedik. Sayfayı açmak için isme dokun.",
+          "We do not load these tips: the site forbids copying, or we could not clarify the rule. Tap a name to open the page.") + "</p>" + tab(rest) + "</details>" : "") + "</div>";
   }
 
   // ------------------------------------------------------------------ Tab: Aktuelle Rennen (alle Länder)

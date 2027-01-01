@@ -110,7 +110,7 @@ Betfair und rpscrape liefern zurzeit nichts (siehe „Europa-Tabellen“). Das R
 
 ## Tipps / Yorumcular für alle Länder
 
-Türkei: automatisch (`scripts/yorum_aktuell.py`). USA, Deutschland und Hongkong: Die Tippgeber stehen mit Link und gelesener Nutzungsregel in `seite/tippgeber.js`. Ihre Tipps werden nicht geladen, sondern von Hand eingetragen, und bleiben nur auf dem Gerät. Neues Land: dort eine Liste ergänzen und das Land in `seite/app.js` (`LAENDER`, `LINFO`) eintragen.
+Türkei: automatisch (`scripts/yorum_aktuell.py`). USA: `scripts/tipps_aktuell.py` holt im vollen Lauf (alle ~3 Stunden) die Tipps von Ultimate Capper, Racing Dudes, VSiN und Predictem → verschlüsselt `online/inhalt/tipps.bin`. Auf diesen vier Seiten haben wir am 01.01.2027 kein Verbot gefunden (robots.txt und Nutzungsregeln gelesen); eine ausdrückliche Erlaubnis ist das nicht. Die Webseite ordnet die Tipps über den Pferdenamen der Startkarte zu; fehlt die Karte noch, zeigt sie nur die genannten Pferde. Alle anderen Tippgeber stehen mit Link und gelesener Nutzungsregel in `seite/tippgeber.js` und werden nicht geladen. Für Deutschland und Hongkong gibt es noch keine automatische Quelle. Neue Quelle: Funktion in `tipps_aktuell.py` und `auto: 1` in `tippgeber.js`. Neues Land: dazu das Land in `seite/app.js` (`LAENDER`, `LINFO`) eintragen.
 
 ## Schnelles Laden
 

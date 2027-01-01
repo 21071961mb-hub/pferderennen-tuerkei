@@ -200,6 +200,9 @@ def main() -> int:
         f = ROOT / "daten" / "YORUM" / "aktuell.json"  # Tipps / Yorumcular (online: inhalt/yorum.bin)
         if f.exists():
             de_js += "\nwindow.YORUM_AKTUELL=" + f.read_text(encoding="utf-8").strip() + ";"
+        f = ROOT / "daten" / "YORUM" / "tipps.json"  # automatische Tipps anderer Länder (online: inhalt/tipps.bin)
+        if f.exists():
+            de_js += "\nwindow.TIPPS_AKTUELL=" + f.read_text(encoding="utf-8").strip() + ";"
     teile = (('<script src="i18n.js"></script>', (SEITE / "i18n.js").read_text(encoding="utf-8")),
              ('<script src="anleitung.js"></script>', (SEITE / "anleitung.js").read_text(encoding="utf-8")),
              ('<script src="tippgeber.js"></script>', (SEITE / "tippgeber.js").read_text(encoding="utf-8")),
@@ -215,7 +218,7 @@ def main() -> int:
         return 1
     # inhalt/de.bin, tr.bin und hk.bin (werden von GitHub alle 3 Stunden erneuert) beim Neubau behalten
     # tr_archiv.bin (Jahres-Archiv, einmalig mit tr_archiv.py gebaut) ebenso
-    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "hk.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin")
+    behalten = {n: (ZIEL / "inhalt" / n).read_bytes() for n in ("de.bin", "tr.bin", "hk.bin", "tr_archiv.bin", "wetten_rueck.bin", "wetten_live.bin", "lauf.json", "pruef.bin", "yorum.bin", "tipps.bin")
                 if (ZIEL / "inhalt" / n).exists()}
     if ZIEL.name == "online" and not code:  # vor dem Leeren prüfen, damit online/ nicht leer zurückbleibt
         print("Für online/ ist ein Zugangscode nötig (SEITEN_CODE). Abbruch, damit nichts unverschlüsselt hochgeladen wird.")
