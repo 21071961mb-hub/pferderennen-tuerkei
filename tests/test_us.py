@@ -126,6 +126,26 @@ class Ablauf(unittest.TestCase):
         self.assertEqual((U.tagesgrenze(dt.date(2026, 12, 31)), U.tagesgrenze(dt.date(2027, 1, 1))), (99, 29))
 
 
+class Archiv(unittest.TestCase):
+    def test_karten_bleiben_erhalten(self):
+        import gzip, tempfile
+        with tempfile.TemporaryDirectory() as t:
+            ordner = Path(t) / "archiv"
+            d = {"rennen": [U.rennen(roh()), U.rennen(roh("r2", start="2027-01-01T18:00:00Z", tag="2027-01-01"))]}
+            self.assertEqual(U.archivieren(d, ordner), 2)
+            self.assertEqual(sorted(x.name for x in ordner.iterdir()), ["karten-2026-12.json.gz", "karten-2027-01.json.gz"])
+            roh_vorher = (ordner / "karten-2026-12.json.gz").read_bytes()
+            self.assertEqual(U.archivieren(d, ordner), 0)                       # nichts Neues -> Datei unverändert
+            self.assertEqual((ordner / "karten-2026-12.json.gz").read_bytes(), roh_vorher)
+            d["rennen"] = d["rennen"][1:]                                         # Webseite hat die alte Karte verworfen
+            d["rennen"][0]["p"][0]["st"] = "nichtstarter"
+            self.assertEqual(U.archivieren(d, ordner), 1)
+            dez = json.loads(gzip.decompress((ordner / "karten-2026-12.json.gz").read_bytes()))
+            self.assertEqual(len(dez["rennen"]), 1)                              # bleibt im Archiv
+            jan = json.loads(gzip.decompress((ordner / "karten-2027-01.json.gz").read_bytes()))
+            self.assertEqual(jan["rennen"][0]["p"][0].get("st"), "nichtstarter")
+
+
 class NieOeffentlich(unittest.TestCase):
     """Der Anbieter will die Daten nicht in einem öffentlichen Projekt, auch nicht verschlüsselt."""
     def test_us_bin_ist_ausgeschlossen(self):

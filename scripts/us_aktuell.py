@@ -7,6 +7,9 @@ Wird bei jedem Start von "Aktuelle Rennen" aufgerufen und macht je Tag (UTC) hö
   liste   ab 13:45 UTC: heutige Rennliste (für den ersten Start); mit US_ERGEBNISSE=1 auch Ergebnisse der letzten 3 Tage
   karten  ab 90 Minuten vor dem ersten US-Rennen: Pferde, Jockeys und Trainer der heutigen Karten
 Der Stand (was erledigt ist, wie viele Abrufe heute schon waren) steht mit in der verschlüsselten Datei.
+Die Webseite behält Karten ohne Ergebnis nur 3 Tage. Damit nichts verloren geht, kommt jede Karte zusätzlich in ein
+Archiv im privaten Projekt (archiv/karten-JJJJ-MM.json.gz, neben webseite/). Es wird nie veröffentlicht und ist nicht mit dem
+Zugangscode verschlüsselt, damit ein Codewechsel es nicht unlesbar macht.
 
 Regeln des Anbieters (Nutzungsbedingungen und E-Mail vom 30.12.2026, https://sportstatsapi.com/legal/terms/):
   - 5 Abrufe je Minute, 100 je Tag; ab 1.1.2027 nur 30 je Tag. Nur privat und nicht kommerziell.
@@ -25,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import gzip
 import json
 import os
 import re
@@ -448,11 +452,37 @@ def lauf(daten: dict, uhr, neue_api, alles: bool = False) -> bool:
         zuletzt = was
 
 
+def archivieren(daten: dict, ordner: Path) -> int:
+    """Karten (Rennen mit Pferden) ins Monatsarchiv übernehmen; die neueste Fassung gewinnt. Gibt die Zahl neuer oder geänderter Rennen zurück."""
+    je_monat: dict[str, list[dict]] = {}
+    for r in daten.get("rennen", []):
+        if r.get("p") and r.get("d"):
+            je_monat.setdefault(r["d"][:7], []).append(r)
+    n = 0
+    for monat, liste in sorted(je_monat.items()):
+        pfad = ordner / f"karten-{monat}.json.gz"
+        alt = json.loads(gzip.decompress(pfad.read_bytes())) if pfad.exists() else {"rennen": []}
+        bestand = {r["id"]: r for r in alt.get("rennen", [])}
+        neu = sum(1 for r in liste if bestand.get(r["id"]) != r)
+        if not neu:
+            continue
+        bestand.update((r["id"], r) for r in liste)
+        rennen_ = sorted(bestand.values(), key=lambda r: (r["d"], r["b"], r.get("nr") or 0, r["u"]))
+        txt = json.dumps({"quelle": "SportStatsAPI", "link": LINK, "monat": monat, "rennen": rennen_}, ensure_ascii=False, separators=(",", ":"))
+        ordner.mkdir(parents=True, exist_ok=True)
+        tmp = pfad.with_name(pfad.name + ".tmp")
+        tmp.write_bytes(gzip.compress(txt.encode("utf-8"), mtime=0))
+        tmp.replace(pfad)
+        n += neu
+    return n
+
+
 def main(argv=None, neue_api=None, uhr=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--json", default=str(ROOT / "daten" / "US" / "aktuell.json"))
     ap.add_argument("--bin", default=None, help="verschlüsselte Ausgabe (braucht SEITEN_CODE)")
     ap.add_argument("--alles", action="store_true", help="sofort alles holen, nicht nur was fällig ist")
+    ap.add_argument("--archiv", default=None, help="Ordner für das Kartenarchiv (Standard mit --bin: archiv/ neben webseite/)")
     a = ap.parse_args(argv)
     code = os.environ.get("SEITEN_CODE", "")
     key = next((os.environ[k].strip() for k in SCHLUESSEL if os.environ.get(k, "").strip()), "")
@@ -474,6 +504,12 @@ def main(argv=None, neue_api=None, uhr=None) -> int:
         tmp.replace(ziel)
         erg = sum(1 for r in daten["rennen"] if r.get("erg"))
         print(f"Geschrieben: {ziel.name} – {len(daten['rennen'])} Rennen, davon {erg} mit Ergebnis")
+    archiv = Path(a.archiv) if a.archiv else (pfad_bin.parent.parent / "archiv" if pfad_bin else None)
+    if archiv:
+        try:
+            print(f"Archiv: {archivieren(daten, archiv)} Karten neu oder geändert ({archiv.name}/)")
+        except (OSError, ValueError) as e:      # das Archiv darf den Abruf nie blockieren
+            print(f"::warning::USA-Archiv nicht geschrieben: {e}")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f:
             f.write(f"neu={int(geaendert)}\n")

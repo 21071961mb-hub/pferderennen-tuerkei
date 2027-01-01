@@ -99,7 +99,7 @@ jobs:
           git -C us_privat push --dry-run -q origin HEAD:main
           python scripts/us_aktuell.py --bin us_privat/webseite/us.bin
           cd us_privat
-          git add webseite
+          git add webseite archiv 2>/dev/null || git add webseite
           git diff --cached --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898900+github-actions[bot]@users.noreply.github.com"
